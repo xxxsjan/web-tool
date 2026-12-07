@@ -121,6 +121,57 @@ const toNoWatermark = (url: string): string => {
     .replace(/watermark=1/g, 'watermark=0');
 };
 
+/**
+ * 安全的图片 URL 清洗（去水印）
+ * 只做字节 CDN 变体模板片段替换，不做通用字符串截断，避免破坏签名规则
+ */
+const cleanImageUrl = (url: string): string => {
+  if (!url) return '';
+  let out = url;
+  // 1) 移除 ~tplv-xxx 变体模板后缀（相对安全：tplv 是图片变体，去掉即默认原图）
+  out = out.replace(/~tplv-[^.~?#]+(\.\w+)?($|[?#])/g, (m, ext, sep) => (ext || '') + sep);
+  // 2) 替换 /watermark/ → /origin/（明确的路径模板）
+  out = out.replace(/\/watermark\//g, '/origin/');
+  // 3) 替换 /resize_watermark/ → /origin/（部分新路径）
+  out = out.replace(/\/resize_watermark\//g, '/origin/');
+  return out;
+};
+
+/**
+ * 从抖音 images 数组元素中抽取无水印图片
+ * 字段优先级：url_list（模板 aweme-images:q75，无水印）
+ *             > original_url_list
+ *             > download_url_list（模板 dy-water-v2，带抖音号水印）
+ * 注意：不要修改 URL 里的 ~tplv-xxx 模板片段，签名锁死，改了必 403
+ */
+const extractImageFromItem = (
+  img: AnyRecord,
+): { url: string; width?: number; height?: number } | null => {
+  if (!img) return null;
+
+  const pickFirst = (key: string): string => {
+    const list = img[key];
+    if (Array.isArray(list) && list.length > 0) return String(list[0] || '');
+    return '';
+  };
+
+  // 优先 url_list（aweme-images 模板，实测无水印），
+  // 其次 original_url_list，最后 download_url_list（water-v2 模板带抖音号水印）
+  let url =
+    pickFirst('url_list') ||
+    pickFirst('original_url_list') ||
+    pickFirst('download_url_list') ||
+    (typeof img.url === 'string' ? img.url : '');
+
+  if (!url) return null;
+
+  return {
+    url,
+    width: Number(img.width || 0) || undefined,
+    height: Number(img.height || 0) || undefined,
+  };
+};
+
 type QualityOption = {
   label: string;
   ratio: string;
@@ -380,11 +431,37 @@ const parseSharePage = async (awemeId: string, cookie = '') => {
 
   const images = Array.isArray(item.images)
     ? item.images
-        .map((img: AnyRecord) =>
-          pickFirstUrl(img.url_list ? { url_list: img.url_list } : img),
+        .map((img: AnyRecord) => extractImageFromItem(img))
+        .filter((x): x is { url: string; width?: number; height?: number } =>
+          Boolean(x?.url),
         )
-        .filter(Boolean)
     : [];
+
+  // ——— 图文帖修正 ———
+  // aweme_type 2 / 68 / 150 为抖音图文帖，item.video.play_addr 常被塞成原声 mp3 引用
+  // 导致把音乐误判为视频。此处判定为图文帖时强制清空视频字段，同时确保原声保留给 audioUrl
+  const IMAGE_AWEME_TYPES = new Set([2, 68, 150]);
+  const isImageNote =
+    images.length > 0 &&
+    (IMAGE_AWEME_TYPES.has(Number(item.aweme_type)) ||
+      (!String(playAddr.uri || '') && !String(downloadAddr.uri || '')));
+
+  // 图文帖的"假 videoUrl"其实可能是原声 mp3，提取给 audioUrl
+  let finalQualities = qualities;
+  let finalVideoUrl = qualities[0]?.url || videoUrls[0] || '';
+  let finalVideoUrls = videoUrls;
+  let finalAudioUrl = audioUrl;
+
+  if (isImageNote) {
+    // 假 videoUrl 如果是 mp3 → 给 audioUrl 兜底
+    const fakeVideoUrl = finalVideoUrl;
+    if (!finalAudioUrl && /\.(mp3|m4a|aac|opus|wav)(\?|$)/i.test(fakeVideoUrl)) {
+      finalAudioUrl = toNoWatermark(fakeVideoUrl);
+    }
+    finalQualities = [];
+    finalVideoUrl = '';
+    finalVideoUrls = [];
+  }
 
   return {
     awemeId,
@@ -395,10 +472,10 @@ const parseSharePage = async (awemeId: string, cookie = '') => {
     height,
     duration,
     ratio: ratioLabel,
-    qualities,
-    videoUrl: qualities[0]?.url || videoUrls[0] || '',
-    videoUrls,
-    audioUrl,
+    qualities: finalQualities,
+    videoUrl: finalVideoUrl,
+    videoUrls: finalVideoUrls,
+    audioUrl: finalAudioUrl,
     musicTitle: String(music.title || '').trim(),
     images,
     awemeType: item.aweme_type,

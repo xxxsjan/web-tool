@@ -51,7 +51,19 @@ const sanitizeFilename = (name: string, fallback: string) => {
 const guessExt = (contentType: string, filename: string, kind: string) => {
   if (/\.\w{2,5}$/i.test(filename)) return '';
   if (contentType.includes('audio') || kind === 'audio') return '.mp3';
-  if (contentType.includes('image')) return '.jpg';
+  if (contentType.includes('image')) {
+    const MIME_MAP: Record<string, string> = {
+      'image/jpeg': '.jpg',
+      'image/png': '.png',
+      'image/webp': '.webp',
+      'image/gif': '.gif',
+      'image/bmp': '.bmp',
+      'image/avif': '.avif',
+      'image/heic': '.heic',
+      'image/tiff': '.tiff',
+    };
+    return MIME_MAP[contentType.toLowerCase()] || '.jpg';
+  }
   return '.mp4';
 };
 
