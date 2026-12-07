@@ -27,7 +27,7 @@ function cleanToolTitle(title: string) {
 const extraItems: ToolNavItem[] = [];
 
 /** 这些工具在独立窗口中打开，不进入站内布局 */
-const standalonePaths = new Set<string>(['/whiteboard']);
+const standalonePaths = new Set<string>(['/whiteboard', '/pintu']);
 
 export function useToolNav() {
   const router = useRouter();

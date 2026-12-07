@@ -196,6 +196,14 @@ const svgs: Record<string, string> = {
   <circle cx="5.8" cy="16.2" r="2.2" fill="#C4B5FD" stroke="#7C3AED" stroke-width="1.3"/>
   <circle cx="15.8" cy="14.2" r="2.2" fill="#F9A8D4" stroke="#DB2777" stroke-width="1.3"/>
 </svg>`,
+
+  /* 拼图工坊 */
+  puzzle: `
+<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect x="3.4" y="6" width="4.2" height="12" rx="1.3" fill="#A78BFA" fill-opacity=".55" stroke="#7C3AED" stroke-width="1.4"/>
+  <rect x="9.9" y="3" width="4.2" height="18" rx="1.3" fill="#38BDF8" fill-opacity=".7" stroke="#0284C7" stroke-width="1.4"/>
+  <rect x="16.4" y="8.5" width="4.2" height="7" rx="1.3" fill="#F472B6" fill-opacity=".5" stroke="#DB2777" stroke-width="1.4"/>
+</svg>`,
 };
 
 export function getToolIconSvg(name?: string) {
