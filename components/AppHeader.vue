@@ -267,10 +267,11 @@ const onScroll = () => {
 };
 
 const shouldShowBackHomeBtn = computed(() => {
-  return route && route.path !== '/' && route.path !== '/home';
+  // 除欢迎页 '/' 外，其他页面（含 /home）都显示这个顶栏
+  return route && route.path !== '/';
 });
 
-/** 首页 /home 自带顶栏，这里只给欢迎页留悬浮主题按钮 */
+/** 顶栏内建主题按钮；欢迎页顶栏隐藏，给单独的悬浮按钮 */
 const shouldShowFloatingTheme = computed(() => route.path === '/');
 
 onMounted(() => {
@@ -286,23 +287,25 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-/* ———————————— CSS 变量（对齐 home-topbar 毛玻璃视觉体系） ———————————— */
+/* ———————————— CSS 变量（完全对齐 home topbar 视觉体系） ———————————— */
 .app-header {
-  /* 亮蓝点缀主色 */
+  /* 主色（与 home --home-accent 同源） */
   --ah-accent: #3b82f6;
-  --ah-accent-soft: rgba(59, 130, 246, 0.18);
-  --ah-accent-glow: rgba(96, 165, 250, 0.55);
+  --ah-accent-soft: rgba(59, 130, 246, 0.08);
+  --ah-tile-border: rgba(59, 130, 246, 0.55);
 
-  /* 玻璃卡 */
-  --ah-glass-bg: rgba(255, 255, 255, 0.035);
-  --ah-glass-bg-hover: rgba(255, 255, 255, 0.07);
-  --ah-glass-border: rgba(255, 255, 255, 0.09);
-  --ah-glass-border-hover: rgba(96, 165, 250, 0.35);
+  /* 玻璃 chip（与 home --home-chip 一致） */
+  --ah-chip: rgba(255, 255, 255, 0.06);
+  --ah-chip-hover: rgba(255, 255, 255, 0.11);
+  --ah-line: rgba(255, 255, 255, 0.07);
+  --ah-bg-78: #08080b;
+  --ah-text: #f2f3f5;
+  --ah-dim: #8b8d98;
 
   /* 胶囊高亮 */
   --ah-capsule-bg: color-mix(
     in oklab,
-    var(--color-base-content) 10%,
+    var(--ah-text) 8%,
     transparent
   );
 
@@ -310,74 +313,78 @@ onUnmounted(() => {
   top: 0;
   z-index: 30;
   width: 100%;
-  border-bottom: 1px solid transparent;
-  background: color-mix(in oklab, var(--color-base-100) 55%, transparent);
-  -webkit-backdrop-filter: blur(24px) saturate(170%);
-  backdrop-filter: blur(24px) saturate(170%);
+  /* home topbar 固定有一条底线 */
+  border-bottom: 1px solid var(--ah-line);
+  background: color-mix(in oklab, var(--ah-bg-78) 78%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
   transition:
     border-color 0.25s ease,
     background 0.25s ease;
 }
 
 .app-header.is-stuck {
-  border-bottom-color: var(--ah-glass-border);
-  background: color-mix(in oklab, var(--color-base-100) 75%, transparent);
+  /* home topbar 滚动后无额外加深 */
+  background: color-mix(in oklab, var(--ah-bg-78) 78%, transparent);
 }
 
-/* —— 亮色主题分支 —— */
+/* —— 亮色主题分支（对齐 home light 主题） —— */
 :global(html[data-theme='light'] .app-header) {
   --ah-accent: #2563eb;
-  --ah-accent-soft: rgba(37, 99, 235, 0.15);
-  --ah-accent-glow: rgba(59, 130, 246, 0.35);
+  --ah-accent-soft: rgba(37, 99, 235, 0.06);
+  --ah-tile-border: rgba(37, 99, 235, 0.45);
 
-  --ah-glass-bg: rgba(255, 255, 255, 0.55);
-  --ah-glass-bg-hover: rgba(255, 255, 255, 0.8);
-  --ah-glass-border: rgba(37, 99, 235, 0.12);
-  --ah-glass-border-hover: rgba(59, 130, 246, 0.4);
+  --ah-chip: rgba(16, 24, 40, 0.05);
+  --ah-chip-hover: rgba(16, 24, 40, 0.09);
+  --ah-line: rgba(16, 24, 40, 0.09);
+  --ah-bg-78: #f4f5f8;
+  --ah-text: #101828;
+  --ah-dim: #6b7280;
 }
 
 /* ———————————— 内容容器 ———————————— */
 .app-header__inner {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   width: 100%;
-  max-width: 980px;
-  height: 60px;
+  max-width: 1328px;
+  height: 72px;
   margin: 0 auto;
   padding: 0 24px;
 }
 
-/* ———————————— 左侧 brand ———————————— */
+/* ———————————— 左侧 brand（wordmark + 小图标） ———————————— */
 .brand {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 10px;
-  padding: 5px 10px 5px 4px;
-  border-radius: 14px;
-  color: inherit;
+  gap: 8px;
+  padding: 0;
+  border-radius: 0;
+  color: var(--ah-text);
   text-decoration: none;
-  transition: background 0.2s ease;
+  transition: opacity 0.2s ease;
 }
 
 .brand:hover {
-  background: rgba(255, 255, 255, 0.04);
+  opacity: 0.75;
+  background: transparent;
 }
 
 :global(html[data-theme='light'] .app-header) .brand:hover {
-  background: rgba(0, 0, 0, 0.04);
+  background: transparent;
 }
 
 .brand__mark {
   position: relative;
   display: block;
   flex: none;
-  width: 30px;
-  height: 30px;
+  width: 22px;
+  height: 22px;
   overflow: hidden;
-  border-radius: 9px;
-  box-shadow: 0 8px 20px -8px rgba(59, 130, 246, 0.75);
+  border-radius: 6px;
+  box-shadow: 0 5px 14px -5px rgba(59, 130, 246, 0.7);
 }
 
 .brand__mark svg {
@@ -398,12 +405,13 @@ onUnmounted(() => {
 }
 
 .brand__name {
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.045em;
 }
 
-/* ———————————— 中间分组导航 ———————————— */
+/* ———————————— 中间分组导航（胶囊高亮保留，但按钮高度放大） ———————————— */
 .nav-col {
   display: flex;
   align-items: center;
@@ -434,17 +442,17 @@ onUnmounted(() => {
   will-change: transform, width, height, opacity;
 }
 
-/* 分组按钮（玻璃态风格） */
+/* 分组按钮 */
 .group-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 36px;
+  gap: 5px;
+  height: 38px;
   padding: 0 14px;
   border: 1px solid transparent;
   border-radius: 12px;
   background: transparent;
-  color: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+  color: color-mix(in oklab, var(--ah-text) 72%, transparent);
   font-size: 14px;
   font-weight: 500;
   font-family: inherit;
@@ -457,21 +465,21 @@ onUnmounted(() => {
 }
 
 .group-btn:hover {
-  color: var(--color-base-content);
-  background: color-mix(in oklab, var(--color-base-content) 6%, transparent);
+  color: var(--ah-text);
+  background: var(--ah-chip);
 }
 
 .group-btn--active {
   color: var(--ah-accent);
-  border-color: var(--ah-glass-border-hover);
-  background: var(--ah-glass-bg);
+  border-color: var(--ah-tile-border);
+  background: var(--ah-chip);
 }
 
 /* ———————————— 下拉子菜单 ———————————— */
 .nav-submenu {
-  border: 1px solid var(--ah-glass-border);
+  border: 1px solid var(--ah-line);
   border-radius: 14px;
-  background: color-mix(in oklab, var(--color-base-100) 92%, transparent);
+  background: color-mix(in oklab, var(--ah-bg-78) 94%, transparent);
   -webkit-backdrop-filter: blur(20px) saturate(160%);
   backdrop-filter: blur(20px) saturate(160%);
   box-shadow:
@@ -485,13 +493,13 @@ onUnmounted(() => {
   align-items: center;
   gap: 0.625rem;
   width: 100%;
-  height: 2.4rem;
-  padding: 0 0.625rem;
+  height: 2.6rem;
+  padding: 0 0.75rem;
   border: 0;
   border-radius: 0.65rem;
   background: transparent;
-  color: color-mix(in oklab, var(--color-base-content) 85%, transparent);
-  font-size: 0.875rem;
+  color: color-mix(in oklab, var(--ah-text) 85%, transparent);
+  font-size: 0.9rem;
   font-weight: 450;
   text-align: left;
   cursor: pointer;
@@ -501,12 +509,12 @@ onUnmounted(() => {
 }
 
 .nav-submenu__item:hover {
-  background: color-mix(in oklab, var(--ah-accent) 12%, transparent);
+  background: var(--ah-chip-hover);
   color: var(--ah-accent);
 }
 
 .nav-submenu__item--active {
-  background: var(--ah-glass-bg);
+  background: var(--ah-chip);
   color: var(--ah-accent);
 }
 
@@ -515,15 +523,15 @@ onUnmounted(() => {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.6rem;
+  height: 1.6rem;
   overflow: hidden;
   line-height: 0;
 }
 
 .nav-submenu__icon :deep(.tool-icon) {
-  width: 1.25rem !important;
-  height: 1.25rem !important;
+  width: 1.3rem !important;
+  height: 1.3rem !important;
 }
 
 .nav-submenu__label {
@@ -539,48 +547,62 @@ onUnmounted(() => {
 .app-header__actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin-left: auto;
   flex-shrink: 0;
 }
 
-/* 通用 icon-btn（对齐 home-topbar） */
+/* icon-btn */
 .icon-btn {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   padding: 0;
-  border: 1px solid var(--ah-glass-border);
-  border-radius: 12px;
-  background: var(--ah-glass-bg);
-  color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+  border: 1px solid var(--ah-line);
+  border-radius: 50%;
+  background: var(--ah-chip);
+  color: color-mix(in oklab, var(--ah-text) 82%, transparent);
   cursor: pointer;
   text-decoration: none;
   transition:
     color 0.2s ease,
-    background-color 0.2s ease,
+    background 0.2s ease,
     border-color 0.2s ease,
-    transform 0.15s ease,
-    box-shadow 0.2s ease;
+    transform 0.15s ease;
 }
 
 .icon-btn:hover {
-  color: var(--ah-accent);
-  background: var(--ah-glass-bg-hover);
-  border-color: var(--ah-accent-glow);
-  box-shadow: 0 0 0 4px var(--ah-accent-soft);
-  transform: translateY(-1px);
+  color: var(--ah-text);
+  background: var(--ah-chip-hover);
+  border-color: var(--ah-tile-border);
+  transform: scale(1);
 }
 
 .icon-btn:active {
-  transform: translateY(0) scale(0.96);
+  transform: scale(0.94);
 }
 
 .icon-btn svg {
-  width: 17px;
-  height: 17px;
+  width: 19px;
+  height: 19px;
+}
+
+/* 有 fill 属性的（GitHub）保留填充 */
+.icon-btn svg[fill] {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* 其他图标（模板写的 stroke 风格） */
+.icon-btn svg:not([fill]) {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .icon-btn .el-icon {
@@ -588,16 +610,29 @@ onUnmounted(() => {
 }
 
 /* ———————————— 响应式 ———————————— */
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .app-header__inner {
-    padding: 0 16px;
+    height: 62px;
+    padding: 0 18px;
+    gap: 12px;
   }
 
   .brand__name {
-    display: none;
+    font-size: 24px;
+  }
+
+  .brand__mark {
+    width: 20px;
+    height: 20px;
+  }
+
+  .icon-btn {
+    width: 36px;
+    height: 36px;
   }
 
   .group-btn {
+    height: 34px;
     padding: 0 10px;
     font-size: 13px;
   }
@@ -607,9 +642,19 @@ onUnmounted(() => {
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 760px) {
+  .brand__mark {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
   .nav-col {
     display: none;
+  }
+
+  .app-header__inner {
+    padding: 0 16px;
   }
 }
 
