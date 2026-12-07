@@ -29,11 +29,9 @@
                   :title="item.title"
                   @click="goTool(item.path)"
                 >
-                  <ToolOutlineIcon
-                    solid
-                    :name="item.icon"
+                  <HomeToolIcon
+                    :path="item.path"
                     box="w-9 h-9 rounded-[10px]"
-                    size="h-[18px] w-[18px]"
                   />
                   <span class="tile__text">
                     <span class="tile__name">{{ nameOf(item) }}</span>
@@ -345,7 +343,7 @@ onMounted(() => {
   outline-offset: 2px;
 }
 
-.tile:hover :deep(.tool-icon-solid) {
+.tile:hover :deep(.home-tool-icon) {
   transform: translateY(-1px);
   filter: brightness(1.06);
 }
