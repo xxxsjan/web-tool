@@ -104,6 +104,9 @@ export default defineNuxtConfig({
   routeRules: {
     '/image-to-icon': { redirect: '/image-convert' },
     '/image-to-icon/**': { redirect: '/image-convert' },
+    // 二维码识别整页都在 ClientOnly 内，SSR 只输出加载占位、无实际收益。
+    // 关闭该路由的 SSR，直接刷新与站内跳转走同一条客户端渲染路径。
+    '/qr-reader': { ssr: false },
   },
 
   nitro: {

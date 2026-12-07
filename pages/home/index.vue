@@ -1,26 +1,38 @@
 <template>
   <div class="home">
-    <header class="home-topbar" :class="{ 'is-stuck': stuck }">
-      <div class="home-topbar__inner">
-        <NuxtLink class="brand" to="/home" aria-label="tools 首页">
-          <span class="brand__mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32">
-              <defs>
-                <linearGradient id="homeBrandGrad" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stop-color="#60a5fa" />
-                  <stop offset="1" stop-color="#1d4ed8" />
-                </linearGradient>
-              </defs>
-              <rect width="32" height="32" rx="9" fill="url(#homeBrandGrad)" />
-              <rect x="7.5" y="8.5" width="17" height="4.2" rx="2.1" fill="#fff" />
-              <rect x="13.4" y="12.7" width="5.2" height="11" rx="2.6" fill="#fff" />
-            </svg>
-          </span>
-          <span class="brand__name">tools</span>
-          <span class="brand__count">{{ toolList.length }}</span>
-        </NuxtLink>
+    <header class="topbar">
+      <div class="topbar__inner">
+        <NuxtLink class="wordmark" to="/home" aria-label="tools 首页">tools</NuxtLink>
 
-        <div class="home-topbar__actions">
+        <div class="topbar__actions">
+          <input
+            v-if="searchOpen"
+            ref="searchInput"
+            v-model="query"
+            class="search-field"
+            type="search"
+            placeholder="搜索工具…"
+            aria-label="搜索工具"
+            @keydown.esc="closeSearch"
+          />
+
+          <button
+            class="icon-btn"
+            :class="{ 'is-on': searchOpen }"
+            type="button"
+            :aria-label="searchOpen ? '关闭搜索' : '搜索工具'"
+            :title="searchOpen ? '关闭搜索' : '搜索工具'"
+            @click="toggleSearch"
+          >
+            <svg v-if="!searchOpen" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m16.5 16.5 4 4" />
+            </svg>
+            <svg v-else viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+
           <button
             class="icon-btn"
             type="button"
@@ -28,13 +40,14 @@
             :title="isDark ? '切换到亮色' : '切换到暗色'"
             @click="toggleTheme"
           >
-            <el-icon :size="18">
+            <el-icon :size="19">
               <Sunny v-if="isDark" />
               <Moon v-else />
             </el-icon>
           </button>
+
           <a
-            class="icon-btn"
+            class="icon-btn icon-btn--brand"
             href="https://github.com/xxxsjan"
             target="_blank"
             rel="noopener noreferrer"
@@ -54,42 +67,52 @@
       <h1 class="sr-only">工具</h1>
 
       <template v-if="toolList.length">
-        <section
-          v-for="group in orderedGroups"
-          :key="group.group"
-          class="group"
-        >
-          <div class="group__label">
-            <h2>{{ group.group }}</h2>
-            <span>{{ pad2(group.list.length) }}</span>
-          </div>
-
-          <div class="grid">
-            <button
-              v-for="item in group.list"
-              :key="item.path"
-              class="app"
-              type="button"
-              :title="item.title"
-              @click="goTool(item.path)"
+        <div class="boards">
+          <div
+            v-for="(column, columnIndex) in columns"
+            :key="columnIndex"
+            class="board-column"
+          >
+            <section
+              v-for="group in column"
+              :key="group.group"
+              class="board"
             >
-              <ToolOutlineIcon
-                solid
-                :name="item.icon"
-                :box="iconBox"
-                :size="iconSize"
-              />
-              <span class="app__name">{{ labelOf(item) }}</span>
-            </button>
-          </div>
-        </section>
+              <div class="board__head">
+                <h2>{{ group.group }}</h2>
+                <span class="board__count">{{ pad2(group.list.length) }}</span>
+              </div>
 
-        <footer class="home-foot">
-          <span>
-            {{ toolList.length }} apps · {{ orderedGroups.length }} groups
-          </span>
-          <span>点开即用</span>
-        </footer>
+              <div class="board__grid">
+                <button
+                  v-for="item in group.list"
+                  :key="item.path"
+                  class="tile"
+                  type="button"
+                  :title="item.title"
+                  @click="goTool(item.path)"
+                >
+                  <ToolOutlineIcon
+                    solid
+                    :name="item.icon"
+                    box="w-9 h-9 rounded-[10px]"
+                    size="h-[18px] w-[18px]"
+                  />
+                  <span class="tile__text">
+                    <span class="tile__name">{{ nameOf(item) }}</span>
+                    <span class="tile__desc">{{ descOf(item) }}</span>
+                  </span>
+                </button>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <p v-if="!visibleGroups.length" class="home-empty">
+          没有匹配「{{ query }}」的工具
+        </p>
+
+        
       </template>
 
       <p v-else class="home-empty">暂无已注册工具</p>
@@ -98,14 +121,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { Moon, Sunny } from '@element-plus/icons-vue';
 import { useThemeStore } from '~/stores/theme';
-import {
-  useToolNav,
-  type ToolNavItem,
-} from '~/composables/useToolNav';
+import { useToolNav, type ToolNavItem } from '~/composables/useToolNav';
 
 definePageMeta({
   title: '工具',
@@ -126,6 +146,7 @@ const preferredOrder = [
   '/github-image-host',
   '/svg-preview',
   '/text-editor',
+  '/qr-reader',
   '/image-matting',
   '/pintu',
   '/text-to-speech',
@@ -144,567 +165,611 @@ const orderOf = (path: string) => {
   return index < 0 ? preferredOrder.length : index;
 };
 
-const orderedGroups = computed(() => {
-  const weight = (name: string) => {
-    const index = groupOrder.indexOf(name);
-    return index < 0 ? groupOrder.length : index;
-  };
-  return [...groupedTools.value]
-    .sort((a, b) => weight(a.group) - weight(b.group))
-    .map(group => ({
-      ...group,
-      list: [...group.list].sort(
-        (a, b) => orderOf(a.path) - orderOf(b.path),
-      ),
-    }));
-});
+/** 工具短名 + 一句话说明，对齐参考图「图标 / 名称 / 描述」的行内排布 */
+type ToolMeta = { name: string; desc: string };
 
-/** 统一图标下方的短名（title 里仍是完整标题） */
-const nameOverrides: Record<string, string> = {
-  '/whiteboard': 'Excalidraw 画板',
-  '/preview-html': 'HTML 预览',
-  '/github-image-host': 'Git 图床',
-  '/svg-preview': 'SVG 预览',
-  '/text-editor': '文本编辑',
-  '/image-matting': '在线抠图',
-  '/pintu': '拼图工坊',
-  '/text-to-speech': '文本转语音',
-  '/image-convert': '图片转换',
-  '/cut-image': '图片去黑边',
-  '/gptsovits': 'GPT-SoVITS 调试',
-  '/to-audio': '视频转音频',
-  '/dy-download': '无水印下载',
-  '/dy-emoji': '抖音 Emoji',
-  '/dy-url': '抖音转链',
-  '/ikun-keyboard': 'IKUN 键盘',
+const toolMeta: Record<string, ToolMeta> = {
+  '/whiteboard': { name: 'Excalidraw', desc: '手绘涂鸦，轻松创作' },
+  '/preview-html': { name: 'HTML 预览', desc: '实时预览，快速调试' },
+  '/github-image-host': { name: 'Git 图床', desc: '基于 Git 的图床工具' },
+  '/svg-preview': { name: 'SVG 预览', desc: 'SVG 预览与优化' },
+  '/text-editor': { name: '文本编辑', desc: '轻量在线编辑器' },
+  '/qr-reader': { name: '二维码识别', desc: '识别二维码内容' },
+  '/image-matting': { name: '在线抠图', desc: 'AI 抠图，去除背景' },
+  '/pintu': { name: '拼图工坊', desc: '图片拼接与处理' },
+  '/text-to-speech': { name: '文本转语音', desc: 'TTS 语音合成' },
+  '/image-convert': { name: '图片转换', desc: '图片格式转换' },
+  '/cut-image': { name: '图片去黑边', desc: '去除图片黑边' },
+  '/gptsovits': { name: 'GPT-SoVITS', desc: '调试与推理工具' },
+  '/to-audio': { name: '视频转音频', desc: '提取视频中的音频' },
+  '/dy-download': { name: '无水印下载', desc: '去除水印下载' },
+  '/dy-emoji': { name: '抖音 Emoji', desc: '抖音表情合集' },
+  '/dy-url': { name: '抖音转链', desc: '转换抖音链接' },
+  '/ikun-keyboard': { name: 'IKUN 键盘', desc: 'IKUN 专属键盘' },
 };
 
-const labelOf = (item: ToolNavItem) =>
-  nameOverrides[item.path] ?? item.label;
+const nameOf = (item: ToolNavItem) => toolMeta[item.path]?.name ?? item.label;
+const descOf = (item: ToolNavItem) => toolMeta[item.path]?.desc ?? '';
+
+/* ———————— 搜索过滤 ———————— */
+const query = ref('');
+const searchOpen = ref(false);
+const searchInput = ref<HTMLInputElement | null>(null);
+
+const keyword = computed(() => query.value.trim().toLowerCase());
+
+const visibleGroups = computed(() => {
+  const sorted = [...groupedTools.value]
+    .sort((a, b) => {
+      const weight = (name: string) => {
+        const index = groupOrder.indexOf(name);
+        return index < 0 ? groupOrder.length : index;
+      };
+      return weight(a.group) - weight(b.group);
+    })
+    .map(group => ({
+      ...group,
+      list: [...group.list].sort((a, b) => orderOf(a.path) - orderOf(b.path)),
+    }));
+
+  if (!keyword.value) return sorted;
+
+  return sorted
+    .map(group => ({
+      ...group,
+      list: group.list.filter(item => {
+        const text = `${nameOf(item)} ${descOf(item)} ${item.label}`.toLowerCase();
+        return text.includes(keyword.value);
+      }),
+    }))
+    .filter(group => group.list.length > 0);
+});
+
+/** 双列瀑布：按「预估行数 + 卡片头尾留白」把分组放进较矮的那一列，避免左右高低差太大 */
+const PER_ROW = 3;
+/** 每张卡片的标题行 + 上下内边距，折算成等效行数 */
+const BOARD_OVERHEAD = 2;
+
+const columns = computed(() => {
+  const result: { group: string; list: ToolNavItem[] }[][] = [[], []];
+  const heights = [0, 0];
+
+  for (const group of visibleGroups.value) {
+    const target = heights[0] <= heights[1] ? 0 : 1;
+    result[target].push(group);
+    heights[target] += Math.ceil(group.list.length / PER_ROW) + BOARD_OVERHEAD;
+  }
+
+  return result.filter(column => column.length > 0);
+});
+
+const toggleSearch = async () => {
+  searchOpen.value = !searchOpen.value;
+  if (searchOpen.value) {
+    await nextTick();
+    searchInput.value?.focus();
+  } else {
+    query.value = '';
+  }
+};
+
+const closeSearch = () => {
+  searchOpen.value = false;
+  query.value = '';
+};
+
+const browseAll = () => {
+  query.value = '';
+  searchOpen.value = false;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
 
 const pad2 = (value: number) => String(value).padStart(2, '0');
 
-const iconBox =
-  'w-[60px] h-[60px] rounded-[18px] sm:w-[68px] sm:h-[68px] sm:rounded-[20px]';
-const iconSize = 'h-7 w-7 sm:h-[31px] sm:w-[31px]';
-
-/* 顶栏滚动后出现分隔线 */
-const stuck = ref(false);
-const onScroll = () => {
-  stuck.value = window.scrollY > 4;
-};
-
 onMounted(() => {
-  onScroll();
-  window.addEventListener('scroll', onScroll, { passive: true });
-});
-
-onUnmounted(() => {
-  window.removeEventListener('scroll', onScroll);
+  // 预加载横幅插画，避免首屏出现闪空
+  const img = new Image();
+  img.src = '/home-hero-art.jpg';
 });
 </script>
 
 <style scoped>
-/* ———————————— 全局变量 & 背景光斑 ———————————— */
+/* ———————————— 设计变量 ———————————— */
 .home {
-  /* 亮蓝点缀主色 */
-  --home-bg: #07080c;
+  --home-bg: #08080b;
+  --home-text: #f2f3f5;
+  --home-dim: #8b8d98;
+  --home-line: rgba(255, 255, 255, 0.07);
+  --home-panel: #121216;
+  --home-chip: rgba(255, 255, 255, 0.06);
+  --home-chip-hover: rgba(255, 255, 255, 0.11);
   --home-accent: #3b82f6;
-  --home-accent-soft: rgba(59, 130, 246, 0.18);
-  --home-accent-glow: rgba(96, 165, 250, 0.55);
-
-  /* 渐变光斑 */
-  --glow-blue-a: rgba(59, 130, 246, 0.28);
-  --glow-blue-b: rgba(14, 165, 233, 0.18);
-  --glow-purple: rgba(168, 85, 247, 0.14);
-  --glow-cyan: rgba(34, 211, 238, 0.12);
-
-  /* 玻璃卡 */
-  --glass-bg: rgba(255, 255, 255, 0.035);
-  --glass-bg-hover: rgba(255, 255, 255, 0.07);
-  --glass-border: rgba(255, 255, 255, 0.09);
-  --glass-border-hover: rgba(96, 165, 250, 0.35);
-  --glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --glass-shadow: 0 10px 40px -18px rgba(0, 0, 0, 0.6),
-    0 2px 8px -2px rgba(0, 0, 0, 0.4);
-  --glass-shadow-hover: 0 18px 50px -12px rgba(14, 165, 233, 0.25),
-    0 4px 14px -2px rgba(0, 0, 0, 0.5);
+  --home-accent-text: #6ea0ff;
+  --home-tile-hover: rgba(59, 130, 246, 0.08);
+  --home-tile-border: rgba(59, 130, 246, 0.55);
+  --home-hero-bg: linear-gradient(105deg, #131c36 0%, #0e1529 52%, #0b1020 100%);
 
   --home-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI',
     'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
-  --home-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  position: relative;
-  isolation: isolate;
   min-height: 100vh;
-  color: var(--color-base-content);
+  color: var(--home-text);
   font-family: var(--home-font);
   background:
-    /* 左上：亮蓝主光斑 */
-    radial-gradient(720px 640px at 18% -12%, var(--glow-blue-a), transparent 68%),
-    /* 右上：亮蓝次光斑 */
-    radial-gradient(560px 480px at 82% -5%, var(--glow-blue-b), transparent 66%),
-    /* 右下：紫色对比光斑 */
-    radial-gradient(680px 560px at 108% 112%, var(--glow-purple), transparent 70%),
-    /* 左下：青色反光斑 */
-    radial-gradient(520px 460px at -8% 108%, var(--glow-cyan), transparent 68%),
-    /* 基底：深空 */
+    radial-gradient(900px 520px at 20% -10%, rgba(59, 130, 246, 0.1), transparent 70%),
     var(--home-bg);
 }
 
-/* 背景装饰点（不影响布局） */
-.home::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image: radial-gradient(
-      circle at 1px 1px,
-      rgba(255, 255, 255, 0.035) 1px,
-      transparent 0
-    );
-  background-size: 32px 32px;
-  mask-image: radial-gradient(ellipse at center, #000 40%, transparent 85%);
-  -webkit-mask-image: radial-gradient(ellipse at center, #000 40%, transparent 85%);
-}
-
-/* —— 亮色主题分支 —— */
 :global(html[data-theme='light'] .home) {
-  --home-bg: #eef1f7;
+  --home-bg: #f4f5f8;
+  --home-text: #101828;
+  --home-dim: #6b7280;
+  --home-line: rgba(16, 24, 40, 0.09);
+  --home-panel: #ffffff;
+  --home-chip: rgba(16, 24, 40, 0.05);
+  --home-chip-hover: rgba(16, 24, 40, 0.09);
   --home-accent: #2563eb;
-  --home-accent-soft: rgba(37, 99, 235, 0.15);
-  --home-accent-glow: rgba(59, 130, 246, 0.35);
+  --home-accent-text: #2563eb;
+  --home-tile-hover: rgba(37, 99, 235, 0.06);
+  --home-tile-border: rgba(37, 99, 235, 0.45);
+  --home-hero-bg: linear-gradient(105deg, #dfe8ff 0%, #eef2fb 52%, #f2f4f9 100%);
 
-  --glow-blue-a: rgba(59, 130, 246, 0.18);
-  --glow-blue-b: rgba(14, 165, 233, 0.14);
-  --glow-purple: rgba(139, 92, 246, 0.1);
-  --glow-cyan: rgba(6, 182, 212, 0.1);
-
-  --glass-bg: rgba(255, 255, 255, 0.55);
-  --glass-bg-hover: rgba(255, 255, 255, 0.8);
-  --glass-border: rgba(37, 99, 235, 0.12);
-  --glass-border-hover: rgba(59, 130, 246, 0.4);
-  --glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --glass-shadow: 0 8px 32px -16px rgba(30, 64, 175, 0.25),
-    0 2px 6px -2px rgba(30, 64, 175, 0.1);
-  --glass-shadow-hover: 0 16px 48px -12px rgba(37, 99, 235, 0.22),
-    0 4px 12px -2px rgba(30, 64, 175, 0.12);
+  background:
+    radial-gradient(900px 520px at 20% -10%, rgba(37, 99, 235, 0.1), transparent 70%),
+    var(--home-bg);
 }
 
 /* ———————————— 顶栏 ———————————— */
-.home-topbar {
+.topbar {
   position: sticky;
   top: 0;
   z-index: 30;
-  border-bottom: 1px solid transparent;
-  background: color-mix(in oklab, var(--home-bg) 55%, transparent);
-  -webkit-backdrop-filter: blur(24px) saturate(170%);
-  backdrop-filter: blur(24px) saturate(170%);
-  transition: border-color 0.25s ease, background 0.25s ease;
+  background: color-mix(in oklab, var(--home-bg) 78%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
 }
 
-.home-topbar.is-stuck {
-  border-bottom-color: var(--glass-border);
-  background: color-mix(in oklab, var(--home-bg) 70%, transparent);
-}
-
-.home-topbar__inner {
+.topbar__inner {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
   width: 100%;
-  max-width: 980px;
-  height: 60px;
+  max-width: 1328px;
+  height: 92px;
   margin: 0 auto;
   padding: 0 24px;
+  border-bottom: 1px solid var(--home-line);
 }
 
-.brand {
-  display: inline-flex;
+.wordmark {
   flex: none;
-  align-items: center;
-  gap: 10px;
-  padding: 5px 10px 5px 4px;
-  border-radius: 14px;
-  color: inherit;
-  text-decoration: none;
-  transition: background 0.2s ease;
-}
-
-.brand:hover {
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.brand__mark {
-  position: relative;
-  display: block;
-  flex: none;
-  width: 30px;
-  height: 30px;
-  overflow: hidden;
-  border-radius: 9px;
-  box-shadow: 0 8px 20px -8px rgba(59, 130, 246, 0.75);
-}
-
-.brand__mark svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.brand__mark::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-  pointer-events: none;
-}
-
-.brand__name {
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-}
-
-.brand__count {
-  margin-left: 1px;
-  padding: 4px 6px;
-  border: 1px solid var(--glass-border);
-  border-radius: 7px;
-  font-family: var(--home-mono);
-  font-size: 9.5px;
+  font-size: 38px;
+  font-weight: 800;
   line-height: 1;
-  background: rgba(255, 255, 255, 0.03);
-  color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+  letter-spacing: -0.045em;
+  color: var(--home-text);
+  text-decoration: none;
+  transition: opacity 0.2s ease;
 }
 
-.home-topbar__actions {
+.wordmark:hover {
+  opacity: 0.75;
+}
+
+.topbar__actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   margin-left: auto;
+}
+
+.search-field {
+  width: 230px;
+  height: 46px;
+  padding: 0 18px;
+  border: 1px solid var(--home-line);
+  border-radius: 999px;
+  background: var(--home-chip);
+  color: var(--home-text);
+  font-family: inherit;
+  font-size: 13.5px;
+  outline: none;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+
+.search-field::placeholder {
+  color: var(--home-dim);
+}
+
+.search-field:focus {
+  border-color: var(--home-tile-border);
+  background: var(--home-chip-hover);
 }
 
 .icon-btn {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 46px;
+  height: 46px;
   padding: 0;
-  border: 1px solid var(--glass-border);
-  border-radius: 12px;
-  background: var(--glass-bg);
-  color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+  border: 1px solid var(--home-line);
+  border-radius: 50%;
+  background: var(--home-chip);
+  color: color-mix(in oklab, var(--home-text) 82%, transparent);
   cursor: pointer;
+  text-decoration: none;
   transition:
     color 0.2s ease,
-    background-color 0.2s ease,
+    background 0.2s ease,
     border-color 0.2s ease,
-    transform 0.15s ease,
-    box-shadow 0.2s ease;
+    transform 0.15s ease;
 }
 
-.icon-btn:hover {
-  color: var(--home-accent);
-  background: var(--glass-bg-hover);
-  border-color: var(--home-accent-glow);
-  box-shadow: 0 0 0 4px var(--home-accent-soft);
-  transform: translateY(-1px);
+.icon-btn:hover,
+.icon-btn.is-on {
+  color: var(--home-text);
+  background: var(--home-chip-hover);
+  border-color: var(--home-tile-border);
 }
 
 .icon-btn:active {
-  transform: translateY(0) scale(0.96);
+  transform: scale(0.94);
 }
 
 .icon-btn svg {
-  width: 17px;
-  height: 17px;
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon-btn--brand svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+  stroke: none;
 }
 
 /* ———————————— 内容区 ———————————— */
 .home-main {
   width: 100%;
-  max-width: 980px;
+  max-width: 1328px;
   margin: 0 auto;
-  padding: 28px 24px 56px;
+  padding: 40px 24px 72px;
 }
 
-.group {
-  margin-top: 32px;
-}
-
-.group:first-of-type {
-  margin-top: 0;
-}
-
-.group__label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
-  padding: 0 6px;
-}
-
-.group__label h2 {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
-}
-
-.group__label span {
-  font-family: var(--home-mono);
-  font-size: 10px;
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  color: color-mix(in oklab, var(--color-base-content) 45%, transparent);
-}
-
-.group__label::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    var(--glass-border) 0%,
-    transparent 100%
-  );
-}
-
-/* ———————————— 网格 & 玻璃卡 ———————————— */
-.grid {
+.boards {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 20px 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 28px;
 }
 
-.app {
-  position: relative;
+.board-column {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 18px 8px 14px;
-  border: 1px solid var(--glass-border);
-  border-radius: 20px;
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(14px) saturate(150%);
-  backdrop-filter: blur(14px) saturate(150%);
-  box-shadow: var(--glass-inset), var(--glass-shadow);
-  text-align: center;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  overflow: hidden;
-  transition:
-    background 0.25s ease,
-    border-color 0.25s ease,
-    transform 0.25s ease,
-    box-shadow 0.25s ease;
+  gap: 28px;
+  min-width: 0;
 }
 
-/* 卡片顶部高光线 */
-.app::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 12%;
-  right: 12%;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.25),
-    transparent
-  );
-  pointer-events: none;
+.board {
+  padding: 24px 26px 26px;
+  border: 1px solid var(--home-line);
+  border-radius: 26px;
+  background: var(--home-panel);
+  transition: border-color 0.25s ease;
 }
 
-/* hover 时亮蓝光带 */
-.app::after {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(
-    135deg,
-    var(--home-accent-glow) 0%,
-    transparent 40%,
-    transparent 60%,
-    var(--glow-purple) 100%
-  );
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  pointer-events: none;
-}
-
-.app:hover {
-  background: var(--glass-bg-hover);
-  border-color: var(--glass-border-hover);
-  transform: translateY(-4px);
-  box-shadow: var(--glass-shadow-hover);
-}
-
-.app:hover::after {
-  opacity: 1;
-}
-
-.app:focus-visible {
-  outline: 2px solid var(--home-accent);
-  outline-offset: 4px;
-}
-
-.app__name {
-  display: -webkit-box;
-  width: 100%;
-  max-width: 96px;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  font-size: 11.5px;
-  line-height: 1.35;
-  letter-spacing: -0.01em;
-  font-weight: 500;
-  color: color-mix(in oklab, var(--color-base-content) 72%, transparent);
-  transition: color 0.25s ease;
-}
-
-.app:hover .app__name {
-  color: var(--color-base-content);
-}
-
-/* icon 容器 hover 动效 —— 亮蓝光晕 */
-.app:hover :deep(.tool-icon-solid) {
-  transform: translateY(-2px) scale(1.05);
-  filter: brightness(1.08) saturate(1.1);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.2),
-    0 14px 28px -10px var(--home-accent-glow);
-}
-
-.app:active {
-  transform: translateY(-1px) scale(0.98);
-  transition-duration: 0.1s;
-}
-
-.app:active :deep(.tool-icon-solid) {
-  transform: scale(0.92);
-  transition-duration: 0.1s;
-}
-
-/* ———————————— 页脚 ———————————— */
-.home-foot {
+.board__head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  margin-top: 48px;
-  padding: 16px 18px;
-  border: 1px solid var(--glass-border);
-  border-radius: 16px;
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  font-family: var(--home-mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+  margin-bottom: 20px;
+}
+
+.board__head h2 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--home-text);
+}
+
+.board__count {
+  min-width: 34px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #3b82f6, #2563eb);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  letter-spacing: 0.01em;
+}
+
+.board__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 18px 8px;
+}
+
+/* ———————————— 工具条目 ———————————— */
+.tile {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.tile:hover {
+  background: var(--home-tile-hover);
+  border-color: var(--home-tile-border);
+}
+
+.tile:active {
+  transform: scale(0.985);
+}
+
+.tile:focus-visible {
+  outline: 2px solid var(--home-accent);
+  outline-offset: 2px;
+}
+
+.tile:hover :deep(.tool-icon-solid) {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.tile__text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.tile__name {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--home-text);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tile__desc {
+  overflow: hidden;
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: var(--home-dim);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ———————————— 底部横幅 ———————————— */
+.hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 300px;
+  margin-top: 28px;
+  padding: 44px 46px;
+  overflow: hidden;
+  border: 1px solid var(--home-line);
+  border-radius: 28px;
+  background: var(--home-hero-bg);
+}
+
+.hero__art {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 58%;
+  background-image: url('/home-hero-art.jpg');
+  background-repeat: no-repeat;
+  background-position: center right;
+  background-size: cover;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(0, 0, 0, 0.55) 26%,
+    #000 46%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(0, 0, 0, 0.55) 26%,
+    #000 46%
+  );
+  pointer-events: none;
+}
+
+:global(html[data-theme='light'] .home) .hero__art {
+  opacity: 0.32;
+  mix-blend-mode: multiply;
+}
+
+.hero__copy {
+  position: relative;
+  z-index: 1;
+  max-width: 430px;
+}
+
+.hero__copy h2 {
+  margin: 0;
+  font-size: 42px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  color: var(--home-text);
+}
+
+.hero__copy p {
+  margin: 16px 0 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: color-mix(in oklab, var(--home-text) 68%, transparent);
+}
+
+.hero__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 26px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--home-accent-text);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    gap 0.2s ease,
+    color 0.2s ease;
+}
+
+.hero__link:hover {
+  gap: 13px;
+  color: color-mix(in oklab, var(--home-accent-text) 78%, #fff);
 }
 
 .home-empty {
   margin: 0;
-  padding: 80px 20px;
+  padding: 64px 20px;
   text-align: center;
   font-size: 13px;
-  color: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+  color: var(--home-dim);
 }
 
 /* ———————————— 响应式 ———————————— */
+@media (max-width: 1120px) {
+  .board__grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+
+  .hero__copy h2 {
+    font-size: 34px;
+  }
+}
+
 @media (max-width: 900px) {
-  .grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 18px 10px;
+  .boards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
   }
-}
 
-@media (max-width: 760px) {
-  .home-topbar__inner {
-    padding: 0 20px;
+  .board-column {
+    gap: 22px;
+  }
+
+  .topbar__inner {
+    height: 78px;
+    padding: 0 18px;
+  }
+
+  .wordmark {
+    font-size: 28px;
+  }
+
+  .icon-btn {
+    width: 42px;
+    height: 42px;
+  }
+
+  .search-field {
+    width: 170px;
+    height: 42px;
   }
 
   .home-main {
-    padding: 22px 20px 48px;
+    padding: 28px 18px 56px;
   }
 
-  .grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 16px 8px;
+  .hero {
+    min-height: 240px;
+    padding: 34px 28px;
   }
 
-  .app {
-    padding: 16px 6px 12px;
-    border-radius: 18px;
-  }
-}
-
-@media (max-width: 620px) {
-  .home-main {
-    padding-top: 18px;
-  }
-
-  .group {
-    margin-top: 26px;
-  }
-
-  .grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 14px 6px;
-  }
-
-  .app {
-    padding: 14px 4px 10px;
-    border-radius: 16px;
-  }
-
-  .app__name {
-    font-size: 11px;
+  .hero__art {
+    width: 72%;
+    opacity: 0.85;
   }
 }
 
-@media (max-width: 380px) {
-  .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px 4px;
+@media (max-width: 640px) {
+  .board {
+    padding: 20px 18px 22px;
+    border-radius: 22px;
   }
 
-  .app {
-    padding: 14px 2px 10px;
+  .board__head {
+    margin-bottom: 16px;
+  }
+
+  .board__head h2 {
+    font-size: 18px;
+  }
+
+  .board__grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 10px 4px;
+  }
+
+  .search-field {
+    width: 120px;
+  }
+
+  .hero {
+    align-items: flex-start;
+    min-height: 260px;
+    padding: 28px 22px;
+    border-radius: 22px;
+  }
+
+  .hero__art {
+    width: 100%;
+    opacity: 0.42;
+    -webkit-mask-image: linear-gradient(to top, transparent 0%, #000 65%);
+    mask-image: linear-gradient(to top, transparent 0%, #000 65%);
+  }
+
+  .hero__copy h2 {
+    font-size: 28px;
+  }
+
+  .hero__copy p {
+    font-size: 14px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .icon-btn,
-  .app,
-  .app__name,
-  .app :deep(.tool-icon-solid),
-  .app::after {
+  .tile,
+  .hero__link,
+  .wordmark {
     transition: none !important;
   }
 }

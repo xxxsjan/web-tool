@@ -204,6 +204,18 @@ const svgs: Record<string, string> = {
   <rect x="9.9" y="3" width="4.2" height="18" rx="1.3" fill="#38BDF8" fill-opacity=".7" stroke="#0284C7" stroke-width="1.4"/>
   <rect x="16.4" y="8.5" width="4.2" height="7" rx="1.3" fill="#F472B6" fill-opacity=".5" stroke="#DB2777" stroke-width="1.4"/>
 </svg>`,
+
+  /* 二维码识别 */
+  'qr-code': `
+<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect x="3" y="3" width="7" height="7" rx="1.2" fill="#38BDF8" fill-opacity=".35" stroke="#0284C7" stroke-width="1.5"/>
+  <rect x="5" y="5" width="3" height="3" rx=".4" fill="#0284C7"/>
+  <rect x="14" y="3" width="7" height="7" rx="1.2" fill="#F472B6" fill-opacity=".35" stroke="#DB2777" stroke-width="1.5"/>
+  <rect x="16" y="5" width="3" height="3" rx=".4" fill="#DB2777"/>
+  <rect x="3" y="14" width="7" height="7" rx="1.2" fill="#FBBF24" fill-opacity=".35" stroke="#D97706" stroke-width="1.5"/>
+  <rect x="5" y="16" width="3" height="3" rx=".4" fill="#D97706"/>
+  <path d="M14 14h2v2h-2zM18 14h3v2h-3zM14 18h3v3h-3zM18 18h3v1.5h-3zM20 21h1" stroke="#64748B" stroke-width="1.5" stroke-linecap="round"/>
+</svg>`,
 };
 
 export function getToolIconSvg(name?: string) {
