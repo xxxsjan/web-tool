@@ -35,7 +35,6 @@
                   />
                   <span class="tile__text">
                     <span class="tile__name">{{ nameOf(item) }}</span>
-                    <span class="tile__desc">{{ descOf(item) }}</span>
                   </span>
                 </button>
               </div>
@@ -94,31 +93,28 @@ const orderOf = (path: string) => {
   return index < 0 ? preferredOrder.length : index;
 };
 
-/** 工具短名 + 一句话说明，对齐参考图「图标 / 名称 / 描述」的行内排布 */
-type ToolMeta = { name: string; desc: string };
-
-const toolMeta: Record<string, ToolMeta> = {
-  '/whiteboard': { name: 'Excalidraw', desc: '手绘涂鸦，轻松创作' },
-  '/preview-html': { name: 'HTML 预览', desc: '实时预览，快速调试' },
-  '/github-image-host': { name: 'Git 图床', desc: '基于 Git 的图床工具' },
-  '/svg-preview': { name: 'SVG 预览', desc: 'SVG 预览与优化' },
-  '/text-editor': { name: '文本编辑', desc: '轻量在线编辑器' },
-  '/qr-reader': { name: '二维码识别', desc: '识别二维码内容' },
-  '/image-matting': { name: '在线抠图', desc: 'AI 抠图，去除背景' },
-  '/pintu': { name: '拼图工坊', desc: '图片拼接与处理' },
-  '/text-to-speech': { name: '文本转语音', desc: 'TTS 语音合成' },
-  '/image-convert': { name: '图片转换', desc: '图片格式转换' },
-  '/cut-image': { name: '图片去黑边', desc: '去除图片黑边' },
-  '/gptsovits': { name: 'GPT-SoVITS', desc: '调试与推理工具' },
-  '/to-audio': { name: '视频转音频', desc: '提取视频中的音频' },
-  '/dy-download': { name: '无水印下载', desc: '去除水印下载' },
-  '/dy-emoji': { name: '抖音 Emoji', desc: '抖音表情合集' },
-  '/dy-url': { name: '抖音转链', desc: '转换抖音链接' },
-  '/ikun-keyboard': { name: 'IKUN 键盘', desc: 'IKUN 专属键盘' },
+/** 工具短名 */
+const toolNames: Record<string, string> = {
+  '/whiteboard': 'Excalidraw',
+  '/preview-html': 'HTML 预览',
+  '/github-image-host': 'Git 图床',
+  '/svg-preview': 'SVG 预览',
+  '/text-editor': '文本编辑',
+  '/qr-reader': '二维码识别',
+  '/image-matting': '在线抠图',
+  '/pintu': '拼图工坊',
+  '/text-to-speech': '文本转语音',
+  '/image-convert': '图片转换',
+  '/cut-image': '图片去黑边',
+  '/gptsovits': 'GPT-SoVITS',
+  '/to-audio': '视频转音频',
+  '/dy-download': '无水印下载',
+  '/dy-emoji': '抖音 Emoji',
+  '/dy-url': '抖音转链',
+  '/ikun-keyboard': 'IKUN 键盘',
 };
 
-const nameOf = (item: ToolNavItem) => toolMeta[item.path]?.name ?? item.label;
-const descOf = (item: ToolNavItem) => toolMeta[item.path]?.desc ?? '';
+const nameOf = (item: ToolNavItem) => toolNames[item.path] ?? item.label;
 
 /* ———————— 搜索过滤（入口已迁移到 AppHeader，保留 query 以便未来接入） ———————— */
 const query = ref('');
@@ -145,7 +141,7 @@ const visibleGroups = computed(() => {
     .map(group => ({
       ...group,
       list: group.list.filter(item => {
-        const text = `${nameOf(item)} ${descOf(item)} ${item.label}`.toLowerCase();
+        const text = `${nameOf(item)} ${item.label}`.toLowerCase();
         return text.includes(keyword.value);
       }),
     }))
@@ -350,8 +346,6 @@ onMounted(() => {
 
 .tile__text {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
   min-width: 0;
 }
 
@@ -362,15 +356,6 @@ onMounted(() => {
   line-height: 1.2;
   letter-spacing: -0.01em;
   color: var(--home-text);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.tile__desc {
-  overflow: hidden;
-  font-size: 10.5px;
-  line-height: 1.25;
-  color: var(--home-dim);
   white-space: nowrap;
   text-overflow: ellipsis;
 }

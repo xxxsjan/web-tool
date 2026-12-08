@@ -45,17 +45,7 @@ export default defineNuxtConfig({
         'data-theme': 'dark',
         class: 'dark',
       },
-      script: [
-        {
-          src: 'https://cdn.jsdelivr.net/npm/particles.js@2.0.0/particles.min.js',
-        },
-        {
-          src: 'lib/stats.js',
-        },
-        {
-          src: 'lib/gif.js',
-        },
-      ],
+      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
     },
   },
 

@@ -90,7 +90,7 @@
       </div>
     </section>
 
-    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+    <div class="mt-4 max-w-lg">
       <div class="rounded-2xl tool-panel p-4">
         <h3 class="mb-3 text-center text-sm font-semibold text-base-content">
           视频评论区
@@ -124,12 +124,6 @@
         <p v-else class="mt-2 text-center text-xs text-base-content/50">
           分享口令、v.douyin.com 短链、视频页链接均可
         </p>
-      </div>
-      <div class="rounded-2xl tool-panel p-4">
-        <h3 class="mb-3 text-center text-sm font-semibold text-base-content">
-          单图下载
-        </h3>
-        <SingleImageDownloader />
       </div>
     </div>
 
@@ -311,7 +305,6 @@ definePageMeta({
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
-import SingleImageDownloader from './SingleImageDownloader.vue';
 import { convertWebpToJpgAndDownload, copyToClipboard } from './utils';
 import domText from './dom';
 

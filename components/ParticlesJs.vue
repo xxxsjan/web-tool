@@ -9,6 +9,30 @@ import { useThemeStore } from '~/stores/theme'
 const themeStore = useThemeStore()
 const { theme } = storeToRefs(themeStore)
 
+const SCRIPT_SRC = '/lib/particles.min.js'
+const PARTICLE_COUNT = 40
+
+let libPromise = null
+
+function ensureParticlesLib() {
+    if (typeof window === 'undefined') return Promise.resolve(false)
+    if (typeof window.particlesJS === 'function') return Promise.resolve(true)
+    if (!libPromise) {
+        libPromise = new Promise((resolve) => {
+            const script = document.createElement('script')
+            script.src = SCRIPT_SRC
+            script.async = true
+            script.onload = () => resolve(true)
+            script.onerror = () => {
+                libPromise = null
+                resolve(false)
+            }
+            document.head.appendChild(script)
+        })
+    }
+    return libPromise
+}
+
 function readIsDark() {
     if (typeof document === 'undefined') return true
     const dataTheme = document.documentElement.getAttribute('data-theme')
@@ -23,7 +47,7 @@ function getParticlesConfig(dark) {
     return {
         particles: {
             number: {
-                value: 111,
+                value: PARTICLE_COUNT,
                 density: {
                     enable: true,
                     value_area: 800,
@@ -150,16 +174,29 @@ function destroyParticles() {
     }
 }
 
-function initParticles(dark = readIsDark()) {
+async function initParticles(dark = readIsDark()) {
+    if (typeof document === 'undefined' || document.hidden) return
+    const ok = await ensureParticlesLib()
+    if (!ok || document.hidden) return
     const el = document.querySelector('#particles-js')
-    if (!el || typeof particlesJS !== 'function') return
+    if (!el) return
     destroyParticles()
-    particlesJS('particles-js', getParticlesConfig(dark))
+    window.particlesJS('particles-js', getParticlesConfig(dark))
+}
+
+/** 标签页切到后台时直接销毁动画实例，回到前台再重建，避免后台持续绘制 */
+function onVisibilityChange() {
+    if (document.hidden) {
+        destroyParticles()
+    } else {
+        initParticles(theme.value === 'dark')
+    }
 }
 
 onMounted(() => {
     // 以 html[data-theme] 为准（默认 dark，且早于 Vue hydrate 已写入）
     initParticles(readIsDark())
+    document.addEventListener('visibilitychange', onVisibilityChange)
 })
 
 watch(theme, (mode) => {
@@ -167,6 +204,7 @@ watch(theme, (mode) => {
 })
 
 onBeforeUnmount(() => {
+    document.removeEventListener('visibilitychange', onVisibilityChange)
     destroyParticles()
 })
 </script>

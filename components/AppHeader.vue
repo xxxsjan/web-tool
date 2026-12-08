@@ -9,17 +9,7 @@
       <!-- 左侧 brand -->
       <NuxtLink class="brand" to="/home" aria-label="tools 首页">
         <span class="brand__mark" aria-hidden="true">
-          <svg width="32" height="32" viewBox="0 0 32 32">
-            <defs>
-              <linearGradient id="appHeaderBrandGrad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#60a5fa" />
-                <stop offset="1" stop-color="#1d4ed8" />
-              </linearGradient>
-            </defs>
-            <rect width="32" height="32" rx="9" fill="url(#appHeaderBrandGrad)" />
-            <rect x="7.5" y="8.5" width="17" height="4.2" rx="2.1" fill="#fff" />
-            <rect x="13.4" y="12.7" width="5.2" height="11" rx="2.6" fill="#fff" />
-          </svg>
+          <img src="/favicon.svg" alt="" width="32" height="32" />
         </span>
         <span class="brand__name">tools</span>
       </NuxtLink>
@@ -387,7 +377,7 @@ onUnmounted(() => {
   box-shadow: 0 5px 14px -5px rgba(59, 130, 246, 0.7);
 }
 
-.brand__mark svg {
+.brand__mark img {
   display: block;
   width: 100%;
   height: 100%;

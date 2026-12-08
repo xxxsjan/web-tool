@@ -5,28 +5,10 @@ definePageMeta({
   group: '工具',
 });
 
-import * as monaco from 'monaco-editor';
-import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
-import CssWorker from 'monaco-editor/esm/vs/language/css/css.worker?worker';
-import HtmlWorker from 'monaco-editor/esm/vs/language/html/html.worker?worker';
-import JsonWorker from 'monaco-editor/esm/vs/language/json/json.worker?worker';
-import TsWorker from 'monaco-editor/esm/vs/language/typescript/ts.worker?worker';
 import { storeToRefs } from 'pinia';
 import { onBeforeUnmount, onMounted, reactive, ref, toRaw, watch } from 'vue';
 import { useThemeStore } from '~/stores/theme';
 import DemoChoose from './DemoChoose.vue';
-
-self.MonacoEnvironment = {
-  getWorker(_, label) {
-    if (label === 'json') return new JsonWorker();
-    if (label === 'css' || label === 'scss' || label === 'less')
-      return new CssWorker();
-    if (label === 'html' || label === 'handlebars' || label === 'razor')
-      return new HtmlWorker();
-    if (label === 'typescript' || label === 'javascript') return new TsWorker();
-    return new EditorWorker();
-  },
-};
 
 const themeStore = useThemeStore();
 const { isDark } = storeToRefs(themeStore);
@@ -37,6 +19,7 @@ const inputContainer = ref(null);
 const outputContainer = ref(null);
 const language = ref('html');
 const result = ref('');
+const editorReady = ref(false);
 const languages = [
   'css',
   'html',
@@ -54,6 +37,65 @@ const inputForm = reactive({
 });
 
 const monacoTheme = computed(() => (isDark.value ? 'vs-dark' : 'vs'));
+
+/** monaco 与各语言 worker 均为动态导入：首屏不下载 3MB+ 的编辑器内核 */
+let monaco = null;
+let unmounted = false;
+
+async function initEditors() {
+  const [
+    monacoModule,
+    { default: EditorWorker },
+    { default: CssWorker },
+    { default: HtmlWorker },
+    { default: JsonWorker },
+    { default: TsWorker },
+  ] = await Promise.all([
+    import('monaco-editor'),
+    import('monaco-editor/esm/vs/editor/editor.worker?worker'),
+    import('monaco-editor/esm/vs/language/css/css.worker?worker'),
+    import('monaco-editor/esm/vs/language/html/html.worker?worker'),
+    import('monaco-editor/esm/vs/language/json/json.worker?worker'),
+    import('monaco-editor/esm/vs/language/typescript/ts.worker?worker'),
+  ]);
+
+  if (unmounted) return;
+  monaco = monacoModule;
+
+  self.MonacoEnvironment = {
+    getWorker(_, label) {
+      if (label === 'json') return new JsonWorker();
+      if (label === 'css' || label === 'scss' || label === 'less')
+        return new CssWorker();
+      if (label === 'html' || label === 'handlebars' || label === 'razor')
+        return new HtmlWorker();
+      if (label === 'typescript' || label === 'javascript') return new TsWorker();
+      return new EditorWorker();
+    },
+  };
+
+  if (inputContainer.value) {
+    inputEditor.value = monaco.editor.create(inputContainer.value, {
+      value: `<template>
+  <div></div>
+</template>
+<script lang="ts" setup><\/script>
+<style scoped><\/style>`,
+      language: 'html',
+      ...commonConfig.value,
+    });
+  }
+
+  if (outputContainer.value) {
+    outputEditor.value = monaco.editor.create(outputContainer.value, {
+      value: '{\n  \n}',
+      language: 'json',
+      ...commonConfig.value,
+    });
+  }
+
+  editorReady.value = true;
+}
 
 const commonConfig = computed(() => ({
   theme: monacoTheme.value,
@@ -116,13 +158,13 @@ async function copyResult() {
 
 watch(language, nVal => {
   const editor = toRaw(inputEditor.value);
-  if (!editor) return;
+  if (!editor || !monaco) return;
   monaco.editor.setModelLanguage(editor.getModel(), nVal);
   onFormat(1);
 });
 
 watch(monacoTheme, theme => {
-  monaco.editor.setTheme(theme);
+  monaco?.editor.setTheme(theme);
 });
 
 const useCode = data => {
@@ -136,28 +178,14 @@ const useCode = data => {
 };
 
 onMounted(() => {
-  if (inputContainer.value) {
-    inputEditor.value = monaco.editor.create(inputContainer.value, {
-      value: `<template>
-  <div></div>
-</template>
-<script lang="ts" setup><\/script>
-<style scoped><\/style>`,
-      language: 'html',
-      ...commonConfig.value,
-    });
-  }
-
-  if (outputContainer.value) {
-    outputEditor.value = monaco.editor.create(outputContainer.value, {
-      value: '{\n  \n}',
-      language: 'json',
-      ...commonConfig.value,
-    });
-  }
+  initEditors().catch(error => {
+    console.error('Monaco 加载失败:', error);
+    ElMessage.error('编辑器加载失败，请刷新重试');
+  });
 });
 
 onBeforeUnmount(() => {
+  unmounted = true;
   toRaw(inputEditor.value)?.dispose();
   toRaw(outputEditor.value)?.dispose();
 });
@@ -214,11 +242,19 @@ onBeforeUnmount(() => {
             </button>
           </div>
         </div>
-        <div
-          ref="inputContainer"
-          class="h-[min(62vh,560px)] w-full"
-          :class="isDark ? 'bg-[#1e1e1e]' : 'bg-white'"
-        />
+        <div class="relative h-[min(62vh,560px)] w-full">
+          <div
+            ref="inputContainer"
+            class="h-full w-full"
+            :class="isDark ? 'bg-[#1e1e1e]' : 'bg-white'"
+          />
+          <div
+            v-if="!editorReady"
+            class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-base-content/45"
+          >
+            编辑器加载中…
+          </div>
+        </div>
       </section>
 
       <!-- 中间配置 -->
@@ -319,11 +355,19 @@ onBeforeUnmount(() => {
             格式化
           </button>
         </div>
-        <div
-          ref="outputContainer"
-          class="h-[min(62vh,560px)] w-full"
-          :class="isDark ? 'bg-[#1e1e1e]' : 'bg-white'"
-        />
+        <div class="relative h-[min(62vh,560px)] w-full">
+          <div
+            ref="outputContainer"
+            class="h-full w-full"
+            :class="isDark ? 'bg-[#1e1e1e]' : 'bg-white'"
+          />
+          <div
+            v-if="!editorReady"
+            class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-base-content/45"
+          >
+            编辑器加载中…
+          </div>
+        </div>
       </section>
     </div>
   </div>

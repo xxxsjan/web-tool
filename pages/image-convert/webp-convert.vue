@@ -169,6 +169,8 @@
 </template>
 
 <script setup lang="ts">
+import { loadScriptOnce } from '~/utils/load-script';
+
 type OutputFormat = 'png' | 'jpg' | 'gif';
 
 type DecodedFrame = {
@@ -507,7 +509,13 @@ function setResult(
   }
 }
 
-function encodeGif(frames: DecodedFrame[]): Promise<Blob> {
+async function encodeGif(frames: DecodedFrame[]): Promise<Blob> {
+  try {
+    await loadScriptOnce('/lib/gif.js');
+  } catch {
+    throw new Error('GIF.js 加载失败，请重试');
+  }
+
   return new Promise((resolve, reject) => {
     const GIF = (window as any).GIF;
     if (!GIF) {

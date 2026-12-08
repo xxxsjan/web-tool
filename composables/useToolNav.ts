@@ -35,7 +35,13 @@ export function useToolNav() {
   const toolList = computed<ToolNavItem[]>(() => {
     const fromRoutes = router
       .getRoutes()
-      .filter(route => route.meta?.tool && route.path && route.path !== '/')
+      .filter(
+        route =>
+          route.meta?.tool &&
+          route.path &&
+          route.path !== '/' &&
+          route.path !== '/preview-html',
+      )
       .map(route => {
         const rawTitle = String(route.meta.title || route.name || route.path);
         const label = cleanToolTitle(rawTitle);

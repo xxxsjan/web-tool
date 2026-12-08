@@ -4,18 +4,15 @@
         <slot />
         <!-- <AppFooter /> -->
         <ParticlesJs />
-        <!-- <StatsJs v-if="route.path === '/'" /> -->
         <!-- <Lock v-if="showLockScreen" @unlock="resetTimer" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm" /> -->
         <Analytics />
     </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import Lock from './Lock.vue'
-import { useRoute } from 'nuxt/app'
 import { Analytics } from '@vercel/analytics/nuxt';
-const route = useRoute()
 const showLockScreen = ref(false)
 let inactivityTimer = null
 
@@ -52,14 +49,4 @@ const removeEventListeners = () => {
     })
     clearTimeout(inactivityTimer)
 }
-
-// 原有路由监听保持不变
-// watch(
-//     () => route.path,
-//     (newPath) => {
-//         if (newPath !== '/' && window?.stats?.domElement) {
-//             document.body.removeChild(window.stats.domElement)
-//         }
-//     }
-// )
 </script>
