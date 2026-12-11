@@ -159,7 +159,7 @@
       >
         <h3 class="text-sm font-semibold text-base-content">提取的图片</h3>
         <span class="text-xs text-base-content/45">
-          共 {{ imageUrls.length }} 张 · 右键图片可操作
+          共 {{ imageUrls.length }} 张 · 点击图片可操作
         </span>
       </div>
       <div class="flex max-h-[520px] flex-wrap content-start gap-3 overflow-auto p-4">
@@ -167,7 +167,7 @@
           v-for="(url, index) in imageUrls"
           :key="`${url}-${index}`"
           class="group relative cursor-pointer"
-          @contextmenu.prevent="handleRightClick($event, url)"
+          @click="handleRightClick($event, url)"
         >
           <img
             :src="url"
@@ -266,7 +266,7 @@
                 />
               </svg>
             </span>
-            查看原图
+            打开图片
           </button>
           <button type="button" class="emoji-ctx-item" @click="copyImageUrl">
             <span class="emoji-ctx-icon">
@@ -601,6 +601,8 @@ function onMenuKeydown(event: KeyboardEvent) {
 }
 
 function handleRightClick(event: MouseEvent, url: string) {
+  // 先清掉上一次打开时注册的 document 监听，防止点击新卡片时 click 冒泡把菜单关掉
+  closeContextMenu();
   currentDownloadUrl.value = url;
   urlCopied.value = false;
   const pad = 10;
