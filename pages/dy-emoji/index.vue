@@ -27,14 +27,41 @@
     </header>
 
     <section class="overflow-hidden rounded-2xl tool-panel">
-      <div class="space-y-4 p-4 sm:p-5">
+      <!-- Tab 切换条 -->
+      <div class="gh-tabs px-4 pt-4 sm:px-5 sm:pt-5">
+        <button
+          type="button"
+          class="gh-tab"
+          :class="{ 'gh-tab--active': activeTab === 'parse' }"
+          @click="activeTab = 'parse'"
+        >
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          评论区粘贴
+        </button>
+        <button
+          type="button"
+          class="gh-tab"
+          :class="{ 'gh-tab--active': activeTab === 'video' }"
+          @click="activeTab = 'video'"
+        >
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+          视频跳转
+        </button>
+      </div>
+
+      <!-- Tab 1：粘贴 HTML / 图片链接解析 -->
+      <div v-show="activeTab === 'parse'" class="space-y-4 p-4 sm:p-5">
         <div>
           <div class="mb-1 flex items-center justify-between gap-2">
             <label
               for="emoji-input"
               class="text-sm font-medium text-base-content"
             >
-              输入文本
+              粘贴评论区 HTML 或图片链接
             </label>
             <span class="text-xs text-base-content/45">
               {{ imageUrls.length }} 张
@@ -88,44 +115,40 @@
           {{ errorMessage }}
         </p>
       </div>
-    </section>
 
-    <div class="mt-4 max-w-lg">
-      <div class="rounded-2xl tool-panel p-4">
-        <h3 class="mb-3 text-center text-sm font-semibold text-base-content">
-          视频评论区
-        </h3>
+      <!-- Tab 2：视频号跳转评论区 -->
+      <div v-show="activeTab === 'video'" class="space-y-3 p-4 sm:p-5">
         <textarea
           v-model="videoId"
           rows="3"
           placeholder="粘贴抖音分享口令、短链或视频号"
-          class="textarea textarea-bordered textarea-sm mb-2 w-full min-h-[4.5rem] leading-relaxed"
+          class="textarea textarea-bordered w-full min-h-[4.5rem] leading-relaxed"
           @keydown.ctrl.enter="goToVideo"
           @keydown.meta.enter="goToVideo"
         />
         <button
           type="button"
-          class="btn btn-accent btn-sm w-full"
+          class="btn btn-primary w-full"
           :disabled="!videoId.trim() || jumpingVideo"
           @click="goToVideo"
         >
           <span
             v-if="jumpingVideo"
-            class="loading loading-spinner loading-xs"
+            class="loading loading-spinner loading-sm"
           />
-          {{ jumpingVideo ? '解析中…' : '解析跳转' }}
+          {{ jumpingVideo ? '解析中…' : '跳转抖音视频' }}
         </button>
         <p
           v-if="jumpError"
-          class="mt-2 text-center text-xs text-error"
+          class="rounded-xl border border-error/30 bg-error/10 px-3 py-2.5 text-sm text-error text-center"
         >
           {{ jumpError }}
         </p>
-        <p v-else class="mt-2 text-center text-xs text-base-content/50">
+        <p v-else class="text-center text-xs text-base-content/50">
           分享口令、v.douyin.com 短链、视频页链接均可
         </p>
       </div>
-    </div>
+    </section>
 
     <section
       v-if="imageUrls.length"
@@ -353,6 +376,8 @@ const errorMessage = ref('');
 const jumpError = ref('');
 const jumpingVideo = ref(false);
 const urlCopied = ref(false);
+type TabKey = 'parse' | 'video';
+const activeTab = ref<TabKey>('parse');
 let persistTimer: ReturnType<typeof setTimeout> | undefined;
 let copyResetTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -949,5 +974,54 @@ onUnmounted(() => {
   .gh-page-title {
     font-size: 18px;
   }
+}
+
+/* ———————————— Tab 切换条（玻璃态胶囊） ———————————— */
+.gh-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--gh-glass-bg-hover) 85%, transparent);
+  border: 1px solid var(--gh-glass-border);
+}
+
+.gh-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.gh-tab:hover {
+  color: var(--gh-accent);
+  background: color-mix(in oklab, var(--gh-glass-bg-hover) 90%, transparent);
+}
+
+.gh-tab--active {
+  color: var(--gh-accent);
+  background: color-mix(in oklab, var(--gh-accent) 14%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 1px 3px rgba(59, 130, 246, 0.18);
+}
+
+:global(html[data-theme='light']) .gh-tab--active {
+  background: color-mix(in oklab, var(--gh-accent) 10%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 3px rgba(37, 99, 235, 0.12);
 }
 </style>
