@@ -206,13 +206,23 @@
                   <div class="grid grid-cols-2 gap-2.5">
                     <label class="flex flex-col gap-1 text-xs text-base-content/70">
                       <span>上边 {{ customTop > 0 ? '多裁' : customTop < 0 ? '少裁' : '' }}</span>
-                          <el-input-number v-model="customTop" class="!w-full" :min="-40" :max="40" :step="1"
-                            size="small" />
-                        </label>
-                        <label class="flex flex-col gap-1 text-xs text-base-content/70">
-                          <span>下边 {{ customBottom > 0 ? '多裁' : customBottom < 0 ? '少裁' : '' }}</span>
-                          <el-input-number v-model="customBottom" class="!w-full" :min="-40" :max="40" :step="1"
-                            size="small" />
+                      <div class="stepper">
+                        <button type="button" class="stepper__btn stepper__btn--minus" :disabled="customTop <= -40"
+                          @click="customTop = clamp(customTop - 1, -40, 40)">−</button>
+                        <span class="stepper__val">{{ customTop > 0 ? '+' : '' }}{{ customTop }}</span>
+                        <button type="button" class="stepper__btn stepper__btn--plus" :disabled="customTop >= 40"
+                          @click="customTop = clamp(customTop + 1, -40, 40)">+</button>
+                      </div>
+                    </label>
+                    <label class="flex flex-col gap-1 text-xs text-base-content/70">
+                      <span>下边 {{ customBottom > 0 ? '多裁' : customBottom < 0 ? '少裁' : '' }}</span>
+                      <div class="stepper">
+                        <button type="button" class="stepper__btn stepper__btn--minus" :disabled="customBottom <= -40"
+                          @click="customBottom = clamp(customBottom - 1, -40, 40)">−</button>
+                        <span class="stepper__val">{{ customBottom > 0 ? '+' : '' }}{{ customBottom }}</span>
+                        <button type="button" class="stepper__btn stepper__btn--plus" :disabled="customBottom >= 40"
+                          @click="customBottom = clamp(customBottom + 1, -40, 40)">+</button>
+                      </div>
                     </label>
                   </div>
                   <p class="mt-1.5 text-[11px] leading-snug text-base-content/45">
@@ -472,6 +482,9 @@ export default {
       if (n < 1024) return `${n} B`;
       if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
       return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+    },
+    clamp(v, lo, hi) {
+      return Math.max(lo, Math.min(hi, v));
     },
     revokeOutputUrl() {
       if (this.resultPreviewUrl) {
@@ -1283,12 +1296,68 @@ export default {
   object-fit: contain;
 }
 
-:deep(.el-input-number) {
+/* 自定义步进器：− 值 +，只能点按钮 */
+.stepper {
+  display: inline-flex;
+  align-items: stretch;
   width: 100%;
+  height: 32px;
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 14%, transparent);
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--color-base-content) 3%, transparent);
+  overflow: hidden;
 }
 
-:deep(.el-input-number .el-input__wrapper) {
-  width: 100%;
+.stepper__btn {
+  width: 32px;
+  flex: none;
+  border: 0;
+  background: color-mix(in oklab, var(--color-base-content) 6%, transparent);
+  color: color-mix(in oklab, var(--color-base-content) 78%, transparent);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1;
+  font-family: inherit;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.stepper__btn:hover:not(:disabled) {
+  color: var(--color-primary);
+  background: color-mix(in oklab, var(--color-primary) 12%, transparent);
+}
+
+.stepper__btn:active:not(:disabled) {
+  background: color-mix(in oklab, var(--color-primary) 18%, transparent);
+}
+
+.stepper__btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.stepper__btn--minus {
+  border-right: 1px solid color-mix(in oklab, var(--color-base-content) 14%, transparent);
+}
+
+.stepper__btn--plus {
+  border-left: 1px solid color-mix(in oklab, var(--color-base-content) 14%, transparent);
+}
+
+.stepper__val {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-base-content);
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+  user-select: none;
 }
 
 @media screen and (max-width: 640px) {
