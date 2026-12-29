@@ -9,12 +9,16 @@ import {
   FISH_AUDIO_MAX_TEXT_LEN,
   clampFishAudioSpeed,
   getFishAudioExportFormat,
+  isFishAudioFreeModel,
   isFishAudioVoiceId,
   normalizeFishAudioApiBase,
   toFishAudioReferenceId,
   type FishAudioExportFormat,
 } from '~/utils/fish-audio-tts';
 import { convertMp3Buffer } from './convert-audio';
+import { ensureHttpProxy } from './http-proxy';
+
+ensureHttpProxy();
 
 // 部分网络下官方域名 IPv6 解析异常，合成请求优先走 IPv4
 try {
@@ -71,7 +75,7 @@ function friendlyMessage(status: number, detail: string) {
     return 'API Key 无效或无权限，请检查 Fish Audio 密钥';
   }
   if (status === 402) {
-    return '额度不足：免费档请使用 s2.1-pro-free，或到官网充值后再试';
+    return '额度不足：免费档请使用 s3-pro-free，或到官网充值后再试';
   }
   if (status === 429) {
     return '请求过于频繁，请稍后再试';
@@ -147,20 +151,41 @@ function mapSdkError(err: unknown): Error {
 
 async function collectAudioStream(
   stream: ReadableStream<Uint8Array> | null | undefined,
+  timeoutMs = 120000,
 ): Promise<Buffer> {
   if (!stream) {
     throw new Error('Fish Audio 返回空音频流');
   }
   const reader = stream.getReader();
   const chunks: Buffer[] = [];
+  const ms = Math.max(1000, Math.ceil(timeoutMs));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // 上游响应头返回后音频流可能卡住，给读流也加总超时，避免请求无限挂起
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(
+        new Error(
+          `Fish Audio 合成超时：读取音频流超过 ${Math.round(ms / 1000)} 秒未完成，请稍后重试`,
+        ),
+      );
+    }, ms);
+  });
   try {
     while (true) {
-      const { done, value } = await reader.read();
+      const { done, value } = await Promise.race([reader.read(), timeout]);
       if (done) break;
       if (value?.byteLength) chunks.push(Buffer.from(value));
     }
+  } catch (err) {
+    reader.cancel().catch(() => {});
+    throw err;
   } finally {
-    reader.releaseLock();
+    if (timer) clearTimeout(timer);
+    try {
+      reader.releaseLock();
+    } catch {
+      /* 流仍被 cancel 占用时忽略 */
+    }
   }
   return Buffer.concat(chunks);
 }
@@ -198,6 +223,7 @@ export async function synthesizeFishAudioTtsServer(options: {
   const formatConfig = getFishAudioExportFormat(format);
   // npm 0.1.0 默认 backend 仍是已弃用的 s1，必须显式传入
   const modelHeader = String(model || FISH_AUDIO_DEFAULT_MODEL).trim();
+  const isFreeModel = isFishAudioFreeModel(modelHeader);
 
   if (!trimmed) {
     throw new Error('文本为空');
@@ -220,7 +246,8 @@ export async function synthesizeFishAudioTtsServer(options: {
     baseUrl: apiRoot,
   });
 
-  // latency: balanced 优先首包；免费档 s2.1-pro-free 无 TTFA 保障，仍可能偏慢
+  // latency: balanced 优先首包；免费档 s3-pro-free 无 TTFA 保障，仍可能偏慢
+  // 免费档只接受默认 prosody（speed 1.0 / volume 0），传其他值会 400，故省略
   const request = {
     text: trimmed,
     reference_id: referenceId,
@@ -228,10 +255,7 @@ export async function synthesizeFishAudioTtsServer(options: {
     normalize: true as const,
     latency: 'balanced' as const,
     ...(formatConfig.apiFormat === 'mp3' ? { mp3_bitrate: 128 as const } : {}),
-    prosody: {
-      speed,
-      volume: 0,
-    },
+    ...(isFreeModel ? {} : { prosody: { speed, volume: 0 } }),
   };
 
   let stream: ReadableStream<Uint8Array>;
@@ -250,7 +274,7 @@ export async function synthesizeFishAudioTtsServer(options: {
     throw mapSdkError(err);
   }
 
-  let audio = await collectAudioStream(stream);
+  let audio = await collectAudioStream(stream, timeoutMs);
   if (!audio.length) {
     throw new Error('Fish Audio 返回空音频');
   }

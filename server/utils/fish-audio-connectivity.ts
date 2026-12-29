@@ -2,6 +2,9 @@ import { setDefaultResultOrder } from 'node:dns';
 import { lookup } from 'node:dns/promises';
 import { connect, isIPv4, isIPv6 } from 'node:net';
 import { normalizeFishAudioApiBase } from '~/utils/fish-audio-tts';
+import { ensureHttpProxy } from './http-proxy';
+
+ensureHttpProxy();
 
 // Fish Audio 在部分网络下 IPv6 解析异常（甚至落到无关网段），统一优先 IPv4
 try {

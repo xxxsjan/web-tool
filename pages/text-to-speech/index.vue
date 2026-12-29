@@ -13,13 +13,7 @@
 
     <section class="overflow-hidden rounded-2xl tool-panel">
       <div class="space-y-4 p-4 sm:p-5">
-        <!-- 全局提示 -->
-        <div
-          v-if="errorMessage"
-          class="rounded-xl border border-error/30 bg-error/10 px-3 py-2.5 text-sm text-error"
-        >
-          {{ errorMessage }}
-        </div>
+        <!-- 全局提示（错误统一用底部悬浮气泡展示） -->
         <div
           v-if="statusTip"
           class="rounded-xl border border-app bg-base-200/40 px-3 py-2 text-xs text-base-content/60"
@@ -832,10 +826,12 @@
         <button type="submit">关闭</button>
       </form>
     </dialog>
-    <!-- 错误气泡提示 -->
+    <!-- 错误气泡提示：popover 进入 top layer，可浮在音色弹窗之上 -->
     <transition name="tts-toast">
       <div
         v-if="errorMessage"
+        ref="errorToastRef"
+        popover="manual"
         class="tts-toast"
         role="alert"
         aria-live="assertive"
@@ -877,7 +873,7 @@ definePageMeta({
   ssr: false,
 });
 
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import {
   EDGE_EXPORT_FORMATS,
   friendlyVoiceLabel,
@@ -971,7 +967,7 @@ const SAMBERT_DEFAULT_TEXT =
 const BREEZEBLUE_DEFAULT_TEXT =
   '本网页调用 Breeze Blue 语音合成，默认音色为大肥鱼（机灵版），支持调节语速并下载音频。';
 const FISH_AUDIO_DEFAULT_TEXT =
-  '本网页调用 Fish Audio 语音合成，默认音色为曼波，使用免费模型 s2.1-pro-free，支持调节语速并下载音频。';
+  '本网页调用 Fish Audio 语音合成，默认音色为曼波，使用免费模型 s3-pro-free，支持下载音频。';
 
 const provider = ref<TtsProvider>('edge');
 const text = ref(EDGE_DEFAULT_TEXT);
@@ -999,6 +995,20 @@ const playing = ref(false);
 const paused = ref(false);
 const statusTip = ref('');
 const errorMessage = ref('');
+const errorToastRef = ref<HTMLElement | null>(null);
+
+// 报错气泡用 popover 进入 top layer，避免被音色选择弹窗（modal dialog）遮挡
+watch(errorMessage, async msg => {
+  if (!msg) return;
+  await nextTick();
+  const el = errorToastRef.value;
+  if (!el) return;
+  try {
+    if (!el.matches(':popover-open')) el.showPopover();
+  } catch {
+    /* 不支持 popover 时退化为普通 fixed 定位 */
+  }
+});
 const dashscopeApiKey = ref('');
 const breezeApiKey = ref('');
 const fishApiKey = ref('');
@@ -1194,7 +1204,7 @@ let freqData: Uint8Array | null = null;
 const BREEZE_PCM_RATE = 24000;
 let pcmStreamActive = false;
 let pcmNextTime = 0;
-let pcmPending = new Uint8Array(0);
+let pcmPending: Uint8Array = new Uint8Array(0);
 let pcmSources: AudioBufferSourceNode[] = [];
 let pcmEndTimer = 0;
 
@@ -1451,7 +1461,7 @@ const footerTip = computed(() => {
     return '使用 Breeze Blue，请填写 API Key · 默认大肥鱼音色 · 导出支持 MP3 / WAV / OGG';
   }
   if (provider.value === 'fishaudio') {
-    return '使用 Fish Audio · 免费模型 s2.1-pro-free 延迟较高属正常 · 导出支持 MP3 / WAV / OGG';
+    return '使用 Fish Audio · 免费模型 s3-pro-free（不支持语速调节）· 导出支持 MP3 / WAV / OGG';
   }
   return '使用 Edge 在线 TTS，需联网 · 导出支持 MP3 / WAV / OGG';
 });
@@ -1497,7 +1507,7 @@ const keyPlatforms: {
   {
     id: 'fishaudio',
     label: 'Fish Audio',
-    hint: '官网 Get Started 一键创建 · 免费档 model: s2.1-pro-free',
+    hint: '官网 Get Started 一键创建 · 免费档 model: s3-pro-free',
     placeholder: 'API Key',
     inputId: 'tts-fish-key',
     getKeyUrl: 'https://fish.audio/?aff=YZTX7GGWRHWIQ',
@@ -1897,8 +1907,13 @@ const previewVoice = async (v: TtsVoice) => {
 
     const audio = new Audio(URL.createObjectURL(blob));
     previewAudioEl.value = audio;
-    audio.play().catch(() => {
-      /* 用户可能已关闭弹窗或浏览器阻止自动播放 */
+    audio.play().catch(err => {
+      // 之前这里静默吞掉，播放失败时用户看不到任何提示
+      if (previewingVoice.value !== v.ShortName) return;
+      previewingVoice.value = null;
+      previewAudioEl.value = null;
+      errorMessage.value =
+        '试听失败：音频无法播放' + (err?.message ? `（${err.message}）` : '');
     });
     const onEnded = () => {
       if (previewingVoice.value === v.ShortName) {
@@ -2364,6 +2379,22 @@ const triggerDownload = (blob: Blob, filename: string) => {
 };
 
 const readFetchErrorMessage = async (e: any, fallback: string) => {
+  // responseType: 'blob' 时错误体在 Blob 里，优先解析出服务端真实 message，
+  // 否则会被 ofetch 的 statusMessage（"Server Error"）抢先返回
+  const data = e?.data;
+  if (data instanceof Blob) {
+    try {
+      const text = await data.text();
+      const json = JSON.parse(text);
+      const msg = json?.message || json?.data?.message || json?.statusMessage;
+      if (typeof msg === 'string' && msg.trim()) {
+        return msg.trim();
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
   const fromFields =
     e?.data?.message ||
     e?.data?.statusMessage ||
@@ -2381,19 +2412,6 @@ const readFetchErrorMessage = async (e: any, fallback: string) => {
     }
     if (!/^\[(?:GET|POST|PUT|DELETE|PATCH)\]/i.test(fromFields)) {
       return fromFields;
-    }
-  }
-
-  const data = e?.data;
-  if (data instanceof Blob) {
-    try {
-      const text = await data.text();
-      const json = JSON.parse(text);
-      if (json?.message || json?.statusMessage) {
-        return String(json.message || json.statusMessage);
-      }
-    } catch {
-      /* ignore */
     }
   }
 
@@ -3437,5 +3455,68 @@ onUnmounted(() => {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* ---------- 错误气泡（fixed + popover top layer） ---------- */
+.tts-toast {
+  position: fixed;
+  inset: auto;
+  left: 50%;
+  bottom: 1.5rem;
+  transform: translateX(-50%);
+  margin: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  width: max-content;
+  max-width: min(92vw, 32rem);
+  padding: 0.75rem 0.9rem;
+  border: 1px solid color-mix(in oklab, var(--color-error) 35%, transparent);
+  border-radius: 0.75rem;
+  background: var(--color-base-100);
+  color: var(--color-error);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.tts-toast__icon {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+}
+
+.tts-toast__text {
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.tts-toast__close {
+  flex-shrink: 0;
+  padding: 0 0.1rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: 0.7;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tts-toast__close:hover {
+  opacity: 1;
+}
+
+.tts-toast-enter-active,
+.tts-toast-leave-active {
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.tts-toast-enter-from,
+.tts-toast-leave-to {
+  opacity: 0;
+  transform: translateX(-50%) translateY(8px);
 }
 </style>

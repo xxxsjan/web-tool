@@ -32,8 +32,13 @@ export function normalizeFishAudioApiBase(base?: string | null) {
   return raw || FISH_AUDIO_API_BASE;
 }
 
-/** 免费开发档模型，新账号零额度可用；见官方 Quick Start */
-export const FISH_AUDIO_DEFAULT_MODEL = 's2.1-pro-free';
+/** 免费开发档模型（S3 Pro 的免费档，替代已下线的 s2.1-pro-free）；见官方 Quick Start */
+export const FISH_AUDIO_DEFAULT_MODEL = 's3-pro-free';
+
+/** 免费档模型不支持非默认语速/音量（会返回 400） */
+export function isFishAudioFreeModel(model?: string | null) {
+  return /-free$/i.test(String(model ?? '').trim());
+}
 
 /** 兼容旧版「平台默认」哨兵（本地缓存可能仍有） */
 const FISH_AUDIO_LEGACY_DEFAULT = '__fish_default__';
