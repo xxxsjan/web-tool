@@ -60,6 +60,10 @@ export default defineNuxtConfig({
         },
       },
     },
+    resolve: {
+      // 避免 pnpm 下 CodeMirror 各包解析到不同实例
+      dedupe: ['@codemirror/state', '@codemirror/view'],
+    },
     optimizeDeps: {
       // Prebundle so bare imports inside the package resolve in the browser.
       // Excluding it serves raw ESM with unresolved `onnxruntime-web` imports.
@@ -71,6 +75,9 @@ export default defineNuxtConfig({
         'react',
         'react-dom/client',
       ],
+      // vue-codemirror 预构建会内联一份 @codemirror/state，与页面直接引用的实例冲突，
+      // 排除后统一走源码解析，保证 CodeMirror 只有单实例
+      exclude: ['vue-codemirror'],
       esbuildOptions: {
         plugins: [excalidrawExportFontsEsbuild()],
       },
@@ -94,6 +101,8 @@ export default defineNuxtConfig({
   routeRules: {
     '/image-to-icon': { redirect: '/image-convert' },
     '/image-to-icon/**': { redirect: '/image-convert' },
+    // 桌面风格主页已设为默认首页，旧预览地址重定向到 /home
+    '/tablet': { redirect: '/home' },
     // 二维码识别整页都在 ClientOnly 内，SSR 只输出加载占位、无实际收益。
     // 关闭该路由的 SSR，直接刷新与站内跳转走同一条客户端渲染路径。
     '/qr-reader': { ssr: false },

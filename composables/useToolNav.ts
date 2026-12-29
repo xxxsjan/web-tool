@@ -1,5 +1,6 @@
 import { computed } from 'vue';
 import { useRouter } from 'nuxt/app';
+import { recordToolUsage } from '~/composables/useToolUsage';
 
 export type ToolNavItem = {
   path: string;
@@ -73,6 +74,7 @@ export function useToolNav() {
   async function goTool(path: string) {
     try {
       const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+      recordToolUsage(normalizedPath);
       if (normalizedPath.includes('.html') || standalonePaths.has(normalizedPath)) {
         window.open(normalizedPath, '_blank', 'noopener');
       } else {
