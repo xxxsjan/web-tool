@@ -193,21 +193,48 @@
             </div>
 
             <div v-if="visibleTools.length" class="app-grid">
-              <button
+              <div
                 v-for="(item, index) in visibleTools"
                 :key="item.path"
-                type="button"
                 class="app"
                 :style="{ '--i': index }"
-                :title="item.title"
-                :aria-label="nameOf(item)"
-                @click="goTool(item.path)"
               >
-                <span class="app__icon" :style="iconStyle(item.path)">
-                  <span class="app__glyph" v-html="iconSvg(item.path)" aria-hidden="true" />
-                </span>
-                <span class="app__name">{{ nameOf(item) }}</span>
-              </button>
+                <button
+                  type="button"
+                  class="app__main"
+                  :title="item.title"
+                  :aria-label="nameOf(item)"
+                  @click="goTool(item.path)"
+                >
+                  <span class="app__icon" :style="iconStyle(item.path)">
+                    <span class="app__glyph" v-html="iconSvg(item.path)" aria-hidden="true" />
+                  </span>
+                  <span class="app__name">{{ nameOf(item) }}</span>
+                </button>
+
+                <button
+                  v-if="opensInNewTab(item.path)"
+                  type="button"
+                  class="app__newtab"
+                  :title="`在新标签页打开「${nameOf(item)}」`"
+                  :aria-label="`在新标签页打开${nameOf(item)}`"
+                  @click="goTool(item.path, { newTab: true })"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M14 4h6v6" />
+                    <path d="M20 4l-9 9" />
+                    <path d="M18 13.5V18a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18V7a1.5 1.5 0 0 1 1.5-1.5H10" />
+                  </svg>
+                </button>
+              </div>
             </div>
 
             <p v-else class="empty">没有匹配「{{ query.trim() }}」的工具</p>
@@ -337,7 +364,7 @@ definePageMeta({
   layout: false,
 });
 
-const { groupedTools, goTool } = useToolNav();
+const { groupedTools, goTool, opensInNewTab } = useToolNav();
 const themeStore = useThemeStore();
 const { isDark } = storeToRefs(themeStore);
 const { toggleTheme } = themeStore;
@@ -1205,22 +1232,16 @@ onUnmounted(() => {
 
 /* ———————————— 应用图标 ———————————— */
 .app {
+  --icon-size: 64px;
+  --app-pad-top: 10px;
+
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
   min-width: 0;
-  padding: 10px 6px 8px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: inherit;
-  font-family: inherit;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
   animation: app-in 0.36s cubic-bezier(0.22, 0.9, 0.3, 1.06) both;
   animation-delay: calc(var(--i, 0) * 22ms);
-  transition: background 0.15s ease;
 }
 
 @keyframes app-in {
@@ -1235,22 +1256,38 @@ onUnmounted(() => {
   }
 }
 
-.app:hover {
+.app__main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: var(--app-pad-top) 6px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease;
+}
+
+.app:hover .app__main {
   background: var(--mac-hover);
 }
 
-.app:active {
+.app__main:active {
   background: var(--mac-hover-strong);
 }
 
-.app:focus-visible {
+.app__main:focus-visible {
   outline: 2px solid var(--mac-focus);
   outline-offset: -2px;
 }
 
 .app__icon {
-  --icon-size: 64px;
-
   position: relative;
   display: flex;
   flex: none;
@@ -1288,9 +1325,64 @@ onUnmounted(() => {
   filter: brightness(1.05);
 }
 
-.app:active .app__icon {
+.app__main:active .app__icon {
   transform: scale(0.94);
   transition-duration: 0.12s;
+}
+
+/* 图标右下角：在新标签页打开 */
+.app__newtab {
+  position: absolute;
+  top: calc(var(--app-pad-top) + var(--icon-size) - 12px);
+  left: calc(50% + var(--icon-size) / 2 - 12px);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--mac-border);
+  border-radius: 50%;
+  background: var(--mac-tip);
+  color: var(--mac-text);
+  box-shadow: 0 4px 10px -4px var(--mac-shadow);
+  cursor: pointer;
+  opacity: 0.85;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.app:hover .app__newtab,
+.app__newtab:focus-visible {
+  opacity: 1;
+}
+
+.app__newtab:hover {
+  border-color: var(--mac-accent);
+  background: var(--mac-accent);
+  color: #fff;
+  transform: scale(1.1);
+}
+
+.app__newtab:active {
+  transform: scale(0.96);
+}
+
+.app__newtab:focus-visible {
+  outline: 2px solid var(--mac-focus);
+  outline-offset: 2px;
+}
+
+.app__newtab svg {
+  display: block;
+  width: 11px;
+  height: 11px;
 }
 
 .app__glyph {
@@ -1620,11 +1712,12 @@ onUnmounted(() => {
   }
 
   .app {
-    padding: 8px 4px 6px;
+    --icon-size: clamp(52px, 14vw, 64px);
+    --app-pad-top: 8px;
   }
 
-  .app__icon {
-    --icon-size: clamp(52px, 14vw, 64px);
+  .app__main {
+    padding: 8px 4px 6px;
   }
 
   .app__name {
@@ -1684,6 +1777,7 @@ onUnmounted(() => {
   }
 
   .app__icon,
+  .app__newtab,
   .finder,
   .dock__item .app__icon,
   .dock__win,

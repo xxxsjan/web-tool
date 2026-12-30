@@ -27,8 +27,13 @@ function cleanToolTitle(title: string) {
 
 const extraItems: ToolNavItem[] = [];
 
-/** 这些工具在独立窗口中打开，不进入站内布局 */
-const standalonePaths = new Set<string>(['/whiteboard', '/pintu']);
+/** 这些工具通过新标签页打开，不进入站内布局 */
+const standalonePaths = new Set<string>([
+  '/whiteboard',
+  '/pintu',
+  '/gptsovits',
+  '/ikun-keyboard',
+]);
 
 export function useToolNav() {
   const router = useRouter();
@@ -71,11 +76,16 @@ export function useToolNav() {
     return groups;
   });
 
-  async function goTool(path: string) {
+  function opensInNewTab(path: string) {
+    const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+    return normalizedPath.includes('.html') || standalonePaths.has(normalizedPath);
+  }
+
+  async function goTool(path: string, options: { newTab?: boolean } = {}) {
     try {
       const normalizedPath = path.startsWith('/') ? path : `/${path}`;
       recordToolUsage(normalizedPath);
-      if (normalizedPath.includes('.html') || standalonePaths.has(normalizedPath)) {
+      if (options.newTab || opensInNewTab(normalizedPath)) {
         window.open(normalizedPath, '_blank', 'noopener');
       } else {
         await router.push(normalizedPath);
@@ -88,6 +98,7 @@ export function useToolNav() {
   return {
     toolList,
     groupedTools,
+    opensInNewTab,
     goTool,
   };
 }
